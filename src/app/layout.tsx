@@ -23,6 +23,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <nav className="flex gap-4 text-sm font-medium text-muted">
             <Link href="/umfrage" className="hover:text-foreground">Mitmachen</Link>
             <Link href="/ergebnisse" className="hover:text-foreground">Ergebnisse</Link>
+            <Link href="/vergleich" className="hover:text-foreground">Vergleichen</Link>
           </nav>
         </header>
         <main className="mx-auto max-w-5xl px-4 pb-16">{children}</main>

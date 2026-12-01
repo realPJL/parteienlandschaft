@@ -5,5 +5,6 @@ export const dynamic = "force-dynamic";
 
 export function GET(req: NextRequest) {
   const filters = parseFilters(req.nextUrl.searchParams);
-  return NextResponse.json(getResults(filters));
+  const invert = req.nextUrl.searchParams.get("invert") === "1";
+  return NextResponse.json(getResults(filters, invert));
 }

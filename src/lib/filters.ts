@@ -31,3 +31,44 @@ export type Mine = {
   self: { econ: number; social: number } | null;
   at?: number;
 };
+
+/** Liest Filter aus URL-Parametern, optional mit Präfix (z.B. "a_" für Gruppe A) */
+export function filtersFromParams(params: URLSearchParams, prefix = ""): Filters {
+  const f: Filters = {};
+  for (const k of FILTER_KEYS) {
+    const v = params.get(prefix + k);
+    if (v) f[k] = v;
+  }
+  return f;
+}
+
+export function filtersToParams(f: Filters, prefix = "", into = new URLSearchParams()): URLSearchParams {
+  for (const k of FILTER_KEYS) if (f[k]) into.set(prefix + k, f[k]!);
+  return into;
+}
+
+export const filtersQuery = (f: Filters) => filtersToParams(f).toString();
+
+export type AxisDiff = { group: number; rest: number; diff: number; z: number };
+
+/** Eine Gruppe sieht eine Partei signifikant anders als alle anderen Teilnehmenden */
+export type Insight = {
+  dim: FilterKey;
+  value: string;
+  party: string;
+  nGroup: number;
+  nRest: number;
+  /** nur die Achsen, auf denen der Unterschied auffällig ist */
+  econ?: AxisDiff;
+  social?: AxisDiff;
+  /** die Gruppe sind Wählende genau dieser Partei */
+  own: boolean;
+};
+
+export type InsightsResponse = {
+  insights: Insight[];
+  tests: number; // Anzahl durchgeführter Vergleiche (für die Bonferroni-Korrektur)
+  minN: number;
+  minDiff: number;
+  alpha: number;
+};

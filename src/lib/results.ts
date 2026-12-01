@@ -28,7 +28,8 @@ export function parseFilters(params: URLSearchParams): Filters {
   return f;
 }
 
-function whereClause(f: Filters) {
+/** invert = alle Abgaben, die NICHT auf die Filter passen ("alle anderen") */
+function whereClause(f: Filters, invert = false) {
   const parts: string[] = [];
   const args: (string | number)[] = [];
   for (const key of ["age_group", "state", "area", "gender", "last_vote"] as const) {
@@ -42,16 +43,19 @@ function whereClause(f: Filters) {
     args.push(Number(f.interest));
   }
   if (f.quadrant) parts.push(QUADRANT_SQL[f.quadrant]);
-  return { sql: parts.length ? `WHERE ${parts.join(" AND ")}` : "", args };
+  if (!parts.length) return { sql: invert ? "WHERE 0" : "", args };
+  const cond = parts.map((p) => `(${p})`).join(" AND ");
+  // COALESCE: fehlende Angaben (NULL) zählen bei "alle anderen" mit dazu
+  return { sql: invert ? `WHERE NOT COALESCE(${cond}, 0)` : `WHERE ${cond}`, args };
 }
 
 const sd = (sumSq: number, mean: number, n: number) =>
   n > 1 ? Math.sqrt(Math.max(0, sumSq / n - mean * mean)) : 0;
 
-export function getResults(f: Filters): ResultsResponse {
+export function getResults(f: Filters, invert = false): ResultsResponse {
   const db = getDb();
-  const { sql, args } = whereClause(f);
-  const filtered = Object.keys(f).length > 0;
+  const { sql, args } = whereClause(f, invert);
+  const filtered = invert || Object.keys(f).length > 0;
 
   const total = (db.prepare(`SELECT COUNT(*) AS c FROM submissions s ${sql}`).get(...args) as { c: number }).c;
 

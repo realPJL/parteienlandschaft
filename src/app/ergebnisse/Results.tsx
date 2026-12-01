@@ -8,6 +8,7 @@ import FilterBar from "@/components/FilterBar";
 import { PARTIES, partyById } from "@/config/parties";
 import { FILTER_KEYS, MINE_KEY, type Filters, type Mine, type ResultsResponse } from "@/lib/filters";
 import MyResult from "@/components/MyResult";
+import Insights from "@/components/Insights";
 
 
 const fmt = (v: number | null) => (v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(1));
@@ -223,6 +224,14 @@ export default function Results() {
           </p>
         </div>
       </div>
+
+      <Insights />
+
+      <p className="text-center text-sm">
+        <Link href="/vergleich" className="text-accent hover:underline">
+          Zwei Gruppen direkt vergleichen →
+        </Link>
+      </p>
 
       {!mine && (
         <p className="text-center text-sm text-muted">

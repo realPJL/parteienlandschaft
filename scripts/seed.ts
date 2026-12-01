@@ -24,17 +24,28 @@ const rat = db.prepare("INSERT INTO ratings (submission_id, party_id, econ, soci
 db.transaction(() => {
   for (let i = 0; i < n; i++) {
     const vote = rnd(ENUMS.last_vote);
+    const age = rnd(ENUMS.age_group);
     const base = vote && CENTER[vote] ? CENTER[vote] : [noise(), noise()];
     const id = sub.run(
       Date.now() - Math.floor(Math.random() * 30 * 86400_000),
       clamp(base[0] + noise() / 2),
       clamp(base[1] + noise() / 2),
-      rnd(ENUMS.age_group), rnd(ENUMS.state), rnd(ENUMS.area), rnd(ENUMS.gender), vote,
+      age, rnd(ENUMS.state), rnd(ENUMS.area), rnd(ENUMS.gender), vote,
       Math.random() < 0.15 ? null : 1 + Math.floor(Math.random() * 5)
     ).lastInsertRowid;
     for (const p of PARTIES) {
       if (Math.random() < 0.2) continue;
-      const [e, s] = CENTER[p.id];
+      let [e, s] = CENTER[p.id];
+      if (vote === p.id) {
+        // Eigene Partei wird gemäßigter wahrgenommen
+        e *= 0.6;
+        s *= 0.6;
+      } else if (vote && CENTER[vote]) {
+        // Kontrasteffekt: andere Parteien wirken weiter weg von der eigenen Position
+        e += (e - base[0]) * 0.25;
+        s += (s - base[1]) * 0.25;
+      }
+      if (age === "18-24" && (p.id === "cdu" || p.id === "csu")) s += 1.5; // Junge sehen die Union konservativer
       rat.run(id, p.id, clamp(e + noise()), clamp(s + noise()));
     }
   }
