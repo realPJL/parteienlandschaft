@@ -1,0 +1,108 @@
+"use client";
+
+import { useState } from "react";
+import { partyById } from "@/config/parties";
+import { compare, describe, verdict, MIN_COMPARE_N } from "@/lib/compare";
+import type { Mine, ResultsResponse } from "@/lib/filters";
+
+const f1 = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+
+export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResponse }) {
+  const [shared, setShared] = useState<"" | "copied" | "error">("");
+  const c = compare(mine, data);
+
+  if (!c) {
+    return (
+      <div className="card">
+        <h2 className="text-lg font-semibold">Dein Ergebnis</h2>
+        <p className="mt-1 text-sm text-muted">
+          Sobald pro Partei mindestens {MIN_COMPARE_N} Antworten da sind, siehst du hier, wie deine Einordnung im
+          Vergleich zur Crowd abschneidet. Schau später nochmal vorbei!
+        </p>
+      </div>
+    );
+  }
+
+  const worst = c.diffs[0];
+  const best = c.diffs[c.diffs.length - 1];
+  const bias = describe(c.meanDx, c.meanDy, 1.5);
+  const closest = c.closestToSelf ? partyById(c.closestToSelf.party) : null;
+
+  async function share() {
+    const url = window.location.origin;
+    const text = `Ich stimme bei der Parteienlandschaft zu ${c!.match} % mit der Crowd überein. Wo würdest du die Parteien einordnen?`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Parteienlandschaft", text, url });
+      } else {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        setShared("copied");
+      }
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") setShared("error");
+    }
+  }
+
+  return (
+    <div className="card">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold">Dein Ergebnis</h2>
+          <p className="mt-1 text-sm text-muted">{verdict(c.match)}</p>
+        </div>
+        <div className="text-right">
+          <div className="text-4xl font-bold tabular-nums text-accent">{c.match} %</div>
+          <div className="text-xs text-muted">Übereinstimmung mit der Crowd</div>
+        </div>
+      </div>
+
+      <ul className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
+        <Fact color={partyById(worst.party)?.color} title="Größte Abweichung">
+          <b>{worst.short}</b>: Du liegst {f1(worst.dist)} Punkte vom Durchschnitt entfernt
+          {describe(worst.dx, worst.dy) && <> und siehst sie {describe(worst.dx, worst.dy)}</>}.
+        </Fact>
+        {c.diffs.length > 1 && (
+          <Fact color={partyById(best.party)?.color} title="Volltreffer">
+            <b>{best.short}</b>: Nur {f1(best.dist)} Punkte neben der Crowd.
+          </Fact>
+        )}
+        <Fact title="Deine Tendenz">
+          {bias ? (
+            <>
+              Du ordnest Parteien im Schnitt <b>{bias}</b> ein als die anderen.
+            </>
+          ) : (
+            <>Keine systematische Verschiebung – du liegst mal links, mal rechts von der Crowd.</>
+          )}
+        </Fact>
+        {closest && c.closestToSelf && (
+          <Fact color={closest.color} title="Dir am nächsten">
+            <b>{closest.short}</b>: Nach Einschätzung der Crowd steht dir diese Partei am nächsten (Abstand{" "}
+            {f1(c.closestToSelf.dist)}).
+          </Fact>
+        )}
+      </ul>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <button className="btn-primary" onClick={share}>Ergebnis teilen</button>
+        {shared === "copied" && <span className="text-sm text-muted">In die Zwischenablage kopiert!</span>}
+        {shared === "error" && <span className="text-sm text-red-600">Teilen hat nicht geklappt.</span>}
+        <span className="text-xs text-muted">
+          Verglichen über {c.diffs.length} {c.diffs.length === 1 ? "Partei" : "Parteien"}, ohne Filter.
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Fact({ title, color, children }: { title: string; color?: string; children: React.ReactNode }) {
+  return (
+    <li className="rounded-xl border border-border p-3">
+      <div className="mb-1 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted">
+        {color && <span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />}
+        {title}
+      </div>
+      {children}
+    </li>
+  );
+}

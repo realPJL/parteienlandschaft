@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Slider from "@/components/Slider";
 import Compass from "@/components/Compass";
 import { AXES } from "@/config/axes";
@@ -10,6 +11,10 @@ import { MINE_KEY } from "@/lib/filters";
 import { AGE_GROUPS, AREAS, GENDERS, INTEREST, STATES, VOTES, type Option } from "@/config/profile";
 
 type Pos = { econ: number; social: number };
+/** Entwurf: Achsen sind null, solange der Regler nicht bewegt wurde */
+type Draft = { econ: number | null; social: number | null };
+const EMPTY: Draft = { econ: null, social: null };
+const isComplete = (d: Draft): d is Pos => d.econ !== null && d.social !== null;
 type Profile = {
   age_group: string;
   state: string;
@@ -34,8 +39,8 @@ export default function Survey() {
   const [order, setOrder] = useState<string[] | null>(null);
   const [step, setStep] = useState(0);
   const [ratings, setRatings] = useState<Record<string, Pos | null>>({});
-  const [current, setCurrent] = useState<Pos>({ econ: 0, social: 0 });
-  const [self, setSelf] = useState<Pos>({ econ: 0, social: 0 });
+  const [current, setCurrent] = useState<Draft>(EMPTY);
+  const [self, setSelf] = useState<Draft>(EMPTY);
   const [selfSkip, setSelfSkip] = useState(false);
   const [profile, setProfile] = useState<Profile>({ age_group: "", state: "", area: "", gender: "", last_vote: "", interest: "" });
   const [honeypot, setHoneypot] = useState("");
@@ -59,7 +64,7 @@ export default function Survey() {
 
   // Beim Wechsel zu einer Partei: vorherige Eingabe wiederherstellen
   useEffect(() => {
-    if (party) setCurrent(ratings[party.id] ?? { econ: 0, social: 0 });
+    if (party) setCurrent(ratings[party.id] ?? EMPTY);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, order]);
 
@@ -80,7 +85,7 @@ export default function Survey() {
       .map(([party, v]) => ({ party, econ: v!.econ, social: v!.social }));
     const payload = {
       ratings: list,
-      self: selfSkip ? null : self,
+      self: selfSkip || !isComplete(self) ? null : self,
       profile: {
         age_group: profile.age_group || null,
         state: profile.state || null,
@@ -164,17 +169,31 @@ export default function Survey() {
               />
             </div>
             <div className="mx-auto w-40 sm:w-full">
-              <Compass compact size={180} markers={[{ id: party.id, label: party.short, color: party.color, ...current }]} />
+              <Compass
+                compact
+                size={180}
+                markers={isComplete(current) ? [{ id: party.id, label: party.short, color: party.color, ...current }] : []}
+              />
             </div>
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+          {!isComplete(current) && (
+            <p className="mt-6 text-sm text-muted">Tipp beide Regler an – oder wähle „Kenne ich nicht“.</p>
+          )}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <button className="btn-ghost" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>
               Zurück
             </button>
             <div className="flex gap-3">
               <button className="btn-ghost" onClick={() => answerParty(null)}>Kenne ich nicht</button>
-              <button className="btn-primary" onClick={() => answerParty(current)}>Weiter</button>
+              <button
+                className="btn-primary"
+                onClick={() => isComplete(current) && answerParty(current)}
+                disabled={!isComplete(current)}
+                title={isComplete(current) ? undefined : "Bitte beide Regler setzen"}
+              >
+                Weiter
+              </button>
             </div>
           </div>
         </div>
@@ -202,7 +221,11 @@ export default function Survey() {
               />
             </div>
             <div className="mx-auto w-40 sm:w-full">
-              <Compass compact size={180} markers={[{ id: "self", label: "Du", color: "var(--accent)", ...self }]} />
+              <Compass
+                compact
+                size={180}
+                markers={isComplete(self) ? [{ id: "self", label: "Du", color: "var(--accent)", ...self }] : []}
+              />
             </div>
           </div>
           <label className="mt-6 flex items-center gap-2 text-sm">
@@ -211,7 +234,14 @@ export default function Survey() {
           </label>
           <div className="mt-8 flex justify-between">
             <button className="btn-ghost" onClick={() => setStep((s) => s - 1)}>Zurück</button>
-            <button className="btn-primary" onClick={() => setStep(profileStep)}>Weiter</button>
+            <button
+              className="btn-primary"
+              onClick={() => setStep(profileStep)}
+              disabled={!selfSkip && !isComplete(self)}
+              title={selfSkip || isComplete(self) ? undefined : "Beide Regler setzen oder „Möchte ich nicht angeben“ wählen"}
+            >
+              Weiter
+            </button>
           </div>
         </div>
       )}
@@ -253,7 +283,15 @@ export default function Survey() {
             <p className="mt-6 text-sm text-red-600">Du hast noch keine Partei eingeordnet – geh zurück und ordne mindestens eine ein.</p>
           )}
           {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
-          <div className="mt-8 flex justify-between">
+          <p className="mt-6 text-xs text-muted">
+            Mit dem Absenden willigst du ein, dass deine Antworten anonym gespeichert und als Statistik angezeigt
+            werden. Details in der{" "}
+            <Link href="/datenschutz" target="_blank" className="underline">
+              Datenschutzerklärung
+            </Link>
+            .
+          </p>
+          <div className="mt-4 flex justify-between">
             <button className="btn-ghost" onClick={() => setStep((s) => s - 1)}>Zurück</button>
             <button className="btn-primary" onClick={submit} disabled={sending || rated === 0}>
               {sending ? "Sende…" : "Abschicken & Ergebnisse sehen"}

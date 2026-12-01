@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import Prose from "@/components/Prose";
+import { getLegal } from "@/lib/legal";
+import { SITE } from "@/config/site";
+
+export const metadata: Metadata = { title: "Datenschutz – Parteienlandschaft" };
+export const dynamic = "force-dynamic";
+
+export default function Page() {
+  const l = getLegal();
+  return (
+    <Prose>
+      <h1>Datenschutzerklärung</h1>
+
+      <h2>Kurz gesagt</h2>
+      <ul>
+        <li>Keine Accounts, keine Cookies, kein Tracking, keine Werbung, keine externen Dienste.</li>
+        <li>Deine Antworten werden anonym gespeichert und nur als Statistik angezeigt.</li>
+        <li>
+          Der komplette Quellcode ist <a href={SITE.repo}>öffentlich einsehbar</a> – du kannst nachprüfen, was mit
+          den Daten passiert.
+        </li>
+      </ul>
+
+      <h2>Verantwortlicher</h2>
+      <p>
+        {l.name}, {l.street}, {l.city}
+        <br />
+        E-Mail: <a href={`mailto:${l.email}`}>{l.email}</a> (siehe auch <Link href="/impressum">Impressum</Link>)
+      </p>
+
+      <h2>Welche Daten werden gespeichert?</h2>
+      <p>Wenn du die Umfrage abschickst, speichern wir:</p>
+      <ul>
+        <li>deine Einordnung der Parteien und – falls angegeben – deine eigene politische Position,</li>
+        <li>
+          deine freiwilligen Angaben (Altersgruppe, Bundesland, Wohnortgröße, Geschlecht, zuletzt gewählte Partei,
+          Interesse an Politik),
+        </li>
+        <li>den Zeitpunkt der Abgabe,</li>
+        <li>
+          einen kryptografischen Hash deiner IP-Adresse (mit geheimem Salt, die IP selbst wird nicht gespeichert).
+          Er dient nur dazu, Mehrfachabgaben zu begrenzen, und wird nach einer Stunde automatisch gelöscht.
+        </li>
+      </ul>
+      <p>
+        Deine Angabe zur zuletzt gewählten Partei und deine politische Einstellung sind besondere Kategorien
+        personenbezogener Daten (Art. 9 DSGVO). Sie sind freiwillig, und die gespeicherten Datensätze lassen sich
+        nach Löschung des IP-Hashes keiner Person mehr zuordnen. Rechtsgrundlage ist deine Einwilligung durch das
+        Absenden (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2 lit. a DSGVO).
+      </p>
+      <p>
+        Ergebnisse werden nur zusammengefasst angezeigt. Bei gefilterten Ansichten werden Gruppen mit weniger als 5
+        Antworten ausgeblendet.
+      </p>
+
+      <h2>Server-Logs</h2>
+      <p>
+        Beim Aufruf der Seite verarbeitet der Webserver technisch notwendige Daten (IP-Adresse, Zeitpunkt,
+        aufgerufene Seite, Browser-Kennung) in Log-Dateien, um den sicheren Betrieb zu gewährleisten (Art. 6 Abs. 1
+        lit. f DSGVO). Diese Logs werden regelmäßig rotiert und gelöscht.
+        {l.hoster && <> Die Seite wird bei {l.hoster} gehostet.</>}
+      </p>
+
+      <h2>Lokaler Speicher im Browser</h2>
+      <p>
+        Nach dem Absenden speichert die Seite deine eigenen Antworten im localStorage deines Browsers, damit du sie
+        mit den Ergebnissen vergleichen kannst. Diese Daten verlassen deinen Browser nicht und lassen sich über die
+        Browser-Einstellungen jederzeit löschen.
+      </p>
+
+      <h2>Schriftarten</h2>
+      <p>Schriftarten werden von diesem Server ausgeliefert, es werden keine Verbindungen zu Google o. Ä. aufgebaut.</p>
+
+      <h2>Deine Rechte</h2>
+      <p>
+        Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit
+        und Widerruf deiner Einwilligung sowie das Recht auf Beschwerde bei einer Datenschutz-Aufsichtsbehörde. Da
+        die Antworten anonym gespeichert werden, können wir einzelne Datensätze allerdings in der Regel nicht dir
+        zuordnen.
+      </p>
+    </Prose>
+  );
+}

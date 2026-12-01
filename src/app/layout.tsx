@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
+import { GIT_COMMIT, SITE } from "@/config/site";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
@@ -25,6 +26,27 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           </nav>
         </header>
         <main className="mx-auto max-w-5xl px-4 pb-16">{children}</main>
+        <footer className="border-t border-border">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-6 text-sm text-muted">
+            <p>
+              Open Source:{" "}
+              <a href={SITE.repo} className="underline hover:text-foreground">Quellcode auf GitHub</a>
+              {" · "}
+              läuft auf Version{" "}
+              {/^[0-9a-f]{40}$/.test(GIT_COMMIT) ? (
+                <a href={`${SITE.repo}/commit/${GIT_COMMIT}`} className="font-mono underline hover:text-foreground">
+                  {GIT_COMMIT.slice(0, 7)}
+                </a>
+              ) : (
+                <span className="font-mono">{GIT_COMMIT}</span>
+              )}
+            </p>
+            <nav className="flex gap-4">
+              <Link href="/impressum" className="hover:text-foreground">Impressum</Link>
+              <Link href="/datenschutz" className="hover:text-foreground">Datenschutz</Link>
+            </nav>
+          </div>
+        </footer>
       </body>
     </html>
   );

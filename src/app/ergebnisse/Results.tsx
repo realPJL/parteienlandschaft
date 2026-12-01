@@ -6,9 +6,9 @@ import Link from "next/link";
 import Compass, { type CompassMarker } from "@/components/Compass";
 import FilterBar from "@/components/FilterBar";
 import { PARTIES, partyById } from "@/config/parties";
-import { FILTER_KEYS, MINE_KEY, type Filters, type ResultsResponse } from "@/lib/filters";
+import { FILTER_KEYS, MINE_KEY, type Filters, type Mine, type ResultsResponse } from "@/lib/filters";
+import MyResult from "@/components/MyResult";
 
-type Mine = { ratings: { party: string; econ: number; social: number }[]; self: { econ: number; social: number } | null };
 
 const fmt = (v: number | null) => (v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(1));
 
@@ -34,6 +34,8 @@ export default function Results() {
   const [showSelf, setShowSelf] = useState(false);
   const [showMine, setShowMine] = useState(params.get("mine") === "1");
   const [mine, setMine] = useState<Mine | null>(null);
+  // Ungefilterte Ergebnisse für den persönlichen Vergleich (unabhängig von den Filtern)
+  const [overall, setOverall] = useState<ResultsResponse | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [hover, setHover] = useState<string | null>(null);
 
@@ -62,6 +64,19 @@ export default function Results() {
       cancelled = true;
     };
   }, [query]);
+
+  useEffect(() => {
+    if (!mine) return;
+    if (!query && data) {
+      setOverall(data);
+      return;
+    }
+    if (overall) return;
+    fetch("/api/results")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then(setOverall)
+      .catch(() => {});
+  }, [mine, query, data, overall]);
 
   function setFilters(f: Filters) {
     const q = new URLSearchParams(f as Record<string, string>);
@@ -142,6 +157,8 @@ export default function Results() {
           Punkte = Durchschnitt, gestrichelte Ellipse = Streuung (±1 Standardabweichung).
         </p>
       </div>
+
+      {mine && overall && <MyResult mine={mine} data={overall} />}
 
       <FilterBar filters={filters} onChange={setFilters} />
 

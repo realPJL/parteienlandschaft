@@ -24,3 +24,10 @@ export type ResultsResponse = {
   parties: PartyResult[];
   self: { n: number; econ: number | null; social: number | null; points: [number, number][] };
 };
+
+/** Eigene Antworten, die nach dem Absenden im localStorage liegen */
+export type Mine = {
+  ratings: { party: string; econ: number; social: number }[];
+  self: { econ: number; social: number } | null;
+  at?: number;
+};

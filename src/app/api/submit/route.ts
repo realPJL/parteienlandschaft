@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { getDb } from "@/lib/db";
+import { getDb, IP_HASH_TTL_MS, purgeIpHashes } from "@/lib/db";
 import { submissionSchema } from "@/lib/schema";
 
 export const dynamic = "force-dynamic";
@@ -35,8 +35,10 @@ export async function POST(req: NextRequest) {
   const hash = ipHash(req);
   const now = Date.now();
 
+  purgeIpHashes(now);
+
   const recent = (
-    db.prepare("SELECT COUNT(*) AS c FROM submissions WHERE ip_hash = ? AND created_at > ?").get(hash, now - 3600_000) as {
+    db.prepare("SELECT COUNT(*) AS c FROM submissions WHERE ip_hash = ? AND created_at > ?").get(hash, now - IP_HASH_TTL_MS) as {
       c: number;
     }
   ).c;

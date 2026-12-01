@@ -6,6 +6,11 @@ services:
     restart: unless-stopped
     environment:
       IP_SALT: ${IP_SALT:?IP_SALT in .env setzen (siehe .env.example)}
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_STREET: ${LEGAL_STREET:-}
+      LEGAL_CITY: ${LEGAL_CITY:-}
+      LEGAL_EMAIL: ${LEGAL_EMAIL:-}
+      LEGAL_HOSTER: ${LEGAL_HOSTER:-}
     # Nur auf localhost veröffentlicht – nginx auf dem Host leitet hierher weiter.
     ports:
       - "127.0.0.1:${APP_PORT:-3010}:3000"

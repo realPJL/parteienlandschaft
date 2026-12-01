@@ -44,3 +44,12 @@ export function getDb(): Database.Database {
   if (!globalThis.__db) globalThis.__db = init();
   return globalThis.__db;
 }
+
+export const IP_HASH_TTL_MS = 3600_000;
+
+/** IP-Hashes werden nur für das Rate-Limit gebraucht und nach einer Stunde gelöscht. */
+export function purgeIpHashes(now = Date.now()) {
+  getDb()
+    .prepare("UPDATE submissions SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at <= ?")
+    .run(now - IP_HASH_TTL_MS);
+}

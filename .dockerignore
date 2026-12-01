@@ -1,6 +1,5 @@
 node_modules
 .next
-.git
 data
 .env*
 !.env.example
@@ -8,3 +7,9 @@ Dockerfile
 docker-compose.yml
 deploy
 *.md
+
+# Von .git nur das Nötigste, um den Commit-Hash beim Build zu lesen
+.git/*
+!.git/HEAD
+!.git/refs
+!.git/packed-refs
