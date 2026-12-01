@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from "next/server";
+import crypto from "node:crypto";
+import { getDb } from "@/lib/db";
+import { submissionSchema } from "@/lib/schema";
+
+export const dynamic = "force-dynamic";
+
+const RATE_LIMIT = 3; // Abgaben pro Stunde und IP
+const SALT = process.env.IP_SALT ?? "parteienlandschaft-dev-salt";
+
+function ipHash(req: NextRequest) {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    req.headers.get("x-real-ip") ||
+    "unknown";
+  return crypto.createHash("sha256").update(SALT + ip).digest("hex").slice(0, 32);
+}
+
+export async function POST(req: NextRequest) {
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Ungültiges JSON" }, { status: 400 });
+  }
+
+  const parsed = submissionSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Ungültige Daten", issues: parsed.error.issues }, { status: 400 });
+  }
+  const data = parsed.data;
+  const db = getDb();
+  const hash = ipHash(req);
+  const now = Date.now();
+
+  const recent = (
+    db.prepare("SELECT COUNT(*) AS c FROM submissions WHERE ip_hash = ? AND created_at > ?").get(hash, now - 3600_000) as {
+      c: number;
+    }
+  ).c;
+  if (recent >= RATE_LIMIT) {
+    return NextResponse.json({ error: "Zu viele Abgaben – bitte später nochmal versuchen." }, { status: 429 });
+  }
+
+  const insert = db.transaction(() => {
+    const p = data.profile;
+    const res = db
+      .prepare(
+        `INSERT INTO submissions (created_at, self_econ, self_social, age_group, state, area, gender, last_vote, interest, ip_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .run(
+        now,
+        data.self?.econ ?? null,
+        data.self?.social ?? null,
+        p.age_group ?? null,
+        p.state ?? null,
+        p.area ?? null,
+        p.gender ?? null,
+        p.last_vote ?? null,
+        p.interest ?? null,
+        hash
+      );
+    const id = Number(res.lastInsertRowid);
+    const stmt = db.prepare("INSERT INTO ratings (submission_id, party_id, econ, social) VALUES (?, ?, ?, ?)");
+    for (const r of data.ratings) stmt.run(id, r.party, r.econ, r.social);
+    return id;
+  });
+
+  const id = insert();
+  return NextResponse.json({ ok: true, id });
+}

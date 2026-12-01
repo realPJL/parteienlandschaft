@@ -1,26 +1,82 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --background: #fbfaf7;
+  --surface: #ffffff;
+  --foreground: #1c1b19;
+  --muted: #6b675f;
+  --border: #e4e0d8;
+  --accent: #3b5bdb;
+  --accent-fg: #ffffff;
+  --grid: #ece8df;
+  --axis: #b9b3a6;
+  --q-lk: #fdecec;
+  --q-rk: #e9f0fd;
+  --q-lp: #eaf7ea;
+  --q-rp: #fbf6e2;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #141412;
+    --surface: #1d1d1a;
+    --foreground: #ecebe6;
+    --muted: #a19d93;
+    --border: #34332e;
+    --accent: #7c93f0;
+    --accent-fg: #0d0d0c;
+    --grid: #2a2925;
+    --axis: #55524a;
+    --q-lk: #2a1b1b;
+    --q-rk: #1a2130;
+    --q-lp: #1a2a1c;
+    --q-rp: #2a2617;
   }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-grid: var(--grid);
+  --color-axis: var(--axis);
+  --color-q-lk: var(--q-lk);
+  --color-q-rk: var(--q-rk);
+  --color-q-lp: var(--q-lp);
+  --color-q-rp: var(--q-rp);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+.range {
+  height: 2rem;
+  cursor: pointer;
+}
+
+@layer components {
+  .btn-primary,
+  .btn-ghost {
+    @apply inline-flex items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+  .btn-primary {
+    @apply bg-accent text-accent-fg hover:opacity-90;
+  }
+  .btn-ghost {
+    @apply border border-border hover:bg-surface;
+  }
+  .card {
+    @apply rounded-2xl border border-border bg-surface p-5 sm:p-7;
+  }
+  .select {
+    @apply w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm;
+  }
 }
