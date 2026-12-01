@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Parteienlandschaft
 
-## Getting Started
+Crowdsourced politischer Kompass: Leute ordnen Parteien per Schieberegler ein (Wirtschaft links/rechts, Gesellschaft progressiv/konservativ), machen Angaben zu sich und sehen die gesammelten Ergebnisse – filterbar.
 
-First, run the development server:
+Next.js (App Router) · SQLite (`better-sqlite3`) · Tailwind
+
+## Lokal entwickeln
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev          # http://localhost:3000
+npm run seed         # optional: 200 zufällige Testabgaben
+npm run reset-db     # lokale DB löschen (Dev-Server vorher stoppen)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Anpassbar: Parteien `src/config/parties.ts`, Achsen `src/config/axes.ts`, Selbstfragen `src/config/profile.ts`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deployment (VPS, Docker, nginx auf dem Host)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Ein Container (`app`), der nur auf `127.0.0.1:${APP_PORT}` lauscht. nginx auf dem Host leitet die Domain dorthin. Die SQLite-DB liegt im Volume `parteienlandschaft_app-data`.
 
-## Learn More
+Einmalig:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+git clone https://github.com/realPJL/parteienlandschaft.git
+cd parteienlandschaft
+cp .env.example .env          # IP_SALT setzen (openssl rand -hex 32), APP_PORT wählen
+docker compose up -d --build
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+nginx: `deploy/nginx.conf.example` nach `/etc/nginx/sites-available/` kopieren, Domain und Port anpassen, verlinken, `nginx -t && systemctl reload nginx`, TLS per `certbot --nginx`. Wichtig ist `proxy_set_header X-Real-IP $remote_addr;`, sonst greift das Rate-Limit für alle gemeinsam.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Updates:
 
-## Deploy on Vercel
+```bash
+git pull --ff-only && docker compose up -d --build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Nützlich:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+docker compose logs -f app
+docker compose ps                                     # inkl. Healthcheck-Status
+docker compose exec app node -e "const D=require('better-sqlite3');console.log(new D('/app/data/app.db').prepare('select count(*) c from submissions').get())"
+```
+
+Backup der DB:
+
+```bash
+docker run --rm -v parteienlandschaft_app-data:/data -v "$PWD":/backup alpine \
+  sh -c 'cp /data/app.db /backup/app-$(date +%F).db'
+```

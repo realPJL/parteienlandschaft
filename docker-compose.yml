@@ -1,0 +1,22 @@
+name: parteienlandschaft
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      IP_SALT: ${IP_SALT:?IP_SALT in .env setzen (siehe .env.example)}
+    # Nur auf localhost veröffentlicht – nginx auf dem Host leitet hierher weiter.
+    ports:
+      - "127.0.0.1:${APP_PORT:-3010}:3000"
+    volumes:
+      - app-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  app-data:

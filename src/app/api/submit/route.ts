@@ -9,9 +9,11 @@ const RATE_LIMIT = 3; // Abgaben pro Stunde und IP
 const SALT = process.env.IP_SALT ?? "parteienlandschaft-dev-salt";
 
 function ipHash(req: NextRequest) {
+  // X-Real-IP wird von nginx gesetzt (nicht vom Client fälschbar). Fallback: letzter
+  // Eintrag in X-Forwarded-For = der, den der nächste Proxy angehängt hat.
   const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
-    req.headers.get("x-real-ip") ||
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",").pop()?.trim() ||
     "unknown";
   return crypto.createHash("sha256").update(SALT + ip).digest("hex").slice(0, 32);
 }
