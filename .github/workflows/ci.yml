@@ -38,11 +38,16 @@ jobs:
           IP_SALT: ci
       - name: Smoke-Test
         run: |
-          for p in / /umfrage /ergebnisse /vergleich /eigenbild /methodik /impressum /datenschutz /teilen/78 /sicht/1sqtvgie8yewB6casqpk6__im__dehg /sicht/1sqtvgie8yewB6casqpk6__im__dehg/opengraph-image /opengraph-image /teilen/78/opengraph-image /api/health /api/insights; do
+          for p in / /umfrage /ergebnisse /vergleich /eigenbild /methodik /impressum /datenschutz /teilen/78 /sicht/1sqtvgie8yewB6casqpk6__im__dehg /sicht/1sqtvgie8yewB6casqpk6__im__dehg/opengraph-image /opengraph-image /teilen/78/opengraph-image /embed/kompass "/embed/kompass?last_vote=spd&parteien=cdu,spd&theme=dark" /api/health /api/insights; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3010$p")
             echo "$p $code"
             [ "$code" = 200 ]
           done
+      - name: Einbettung erlaubt, Rest nicht (Clickjacking-Schutz)
+        run: |
+          curl -sI http://127.0.0.1:3010/embed/kompass | grep -i "content-security-policy: frame-ancestors \*"
+          curl -sI http://127.0.0.1:3010/ | grep -i "x-frame-options: SAMEORIGIN"
+          curl -sI http://127.0.0.1:3010/ | grep -i "frame-ancestors 'self'"
       - name: Backup-Skript testen
         run: |
           IP_SALT=ci deploy/backup.sh "$RUNNER_TEMP/backups" 14

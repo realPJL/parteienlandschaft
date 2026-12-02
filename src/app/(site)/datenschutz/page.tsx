@@ -91,6 +91,13 @@ export default function Page() {
         Server-Logs (siehe oben) auftauchen. Teile ihn also nur, wenn du das möchtest.
       </p>
 
+      <h2>Eingebetteter Kompass auf anderen Websites</h2>
+      <p>
+        Andere Websites können den Ergebnis-Kompass per iframe einbinden. Beim Anzeigen lädt dein Browser ihn von
+        diesem Server; dabei fallen nur die oben beschriebenen Server-Logs an. Es werden keine Cookies gesetzt und
+        keine Daten an die einbindende Seite übermittelt.
+      </p>
+
       <h2>Schriftarten</h2>
       <p>Schriftarten werden von diesem Server ausgeliefert, es werden keine Verbindungen zu Google o. Ä. aufgebaut.</p>
 

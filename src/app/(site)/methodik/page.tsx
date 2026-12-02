@@ -149,7 +149,7 @@ export default function Page() {
         </li>
       </ul>
       <p className="text-sm text-muted">
-        Code: <Src path="src/config/axes.ts" />, <Src path="src/app/umfrage/Survey.tsx" />,{" "}
+        Code: <Src path="src/config/axes.ts" />, <Src path="src/app/(site)/umfrage/Survey.tsx" />,{" "}
         <Src path="src/lib/schema.ts" /> (was der Server akzeptiert)
       </p>
 
@@ -195,9 +195,15 @@ export default function Page() {
           Abgaben – auch die ohne Angabe. Die Spalte „Abst.“ ist der Abstand der beiden Gruppen-Durchschnitte auf dem
           Kompass: √(ΔWirtschaft² + ΔGesellschaft²).
         </li>
+        <li>
+          Der <b>einbettbare Kompass</b> (für andere Websites) zeigt immer nur echte, geprüfte Teilnahmen – nie
+          Beispieldaten – und Parteien erst ab {MIN_N} Antworten, auch ohne Filter. Fallzahl, Datum und der Hinweis
+          „nicht repräsentativ“ stehen immer dabei.
+        </li>
       </ul>
       <p className="text-sm text-muted">
-        Code: <Src path="src/lib/results.ts" /> (<code>whereClause</code>), <Src path="src/app/vergleich/Compare.tsx" />
+        Code: <Src path="src/lib/results.ts" /> (<code>whereClause</code>), <Src path="src/app/(site)/vergleich/Compare.tsx" />,{" "}
+        <Src path="src/app/embed/kompass/page.tsx" />
       </p>
 
       <h2 id="ergebnis">Dein persönliches Ergebnis</h2>

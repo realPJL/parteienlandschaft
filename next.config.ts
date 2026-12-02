@@ -25,6 +25,20 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_GIT_COMMIT: process.env.GIT_COMMIT || gitCommit(),
   },
+  async headers() {
+    return [
+      // Die Einbettung darf auf jeder Seite per iframe erscheinen …
+      { source: "/embed/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors *" }] },
+      // … alles andere nur auf der eigenen Seite (Schutz vor Clickjacking)
+      {
+        source: "/((?!embed/).*)",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

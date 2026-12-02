@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseScore } from "@/app/teilen/[score]/score";
+import { parseScore } from "@/app/(site)/teilen/[score]/score";
 
 describe("parseScore (Teilen-Link)", () => {
   it("akzeptiert ganze Zahlen von 0 bis 100", () => {

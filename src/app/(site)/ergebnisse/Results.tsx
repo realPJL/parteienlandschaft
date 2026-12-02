@@ -11,6 +11,7 @@ import MyResult from "@/components/MyResult";
 import Insights from "@/components/Insights";
 import ExtraAxes from "@/components/ExtraAxes";
 import DemoBanner, { REAL_PARAM } from "@/components/DemoBanner";
+import EmbedCode from "@/components/EmbedCode";
 
 
 const fmt = (v: number | null) => (v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(1));
@@ -256,6 +257,8 @@ export default function Results() {
       />
 
       <Insights real={real} />
+
+      <EmbedCode filters={filters} hidden={hidden} />
 
       <p className="text-center text-sm">
         <Link href={real ? `/vergleich?${REAL_PARAM}=1` : "/vergleich"} className="text-accent hover:underline">
