@@ -6,7 +6,7 @@ import type { FilterKey, Filters } from "./filters";
 
 export const DIM_OPTIONS: Record<FilterKey, { label: string; options: Option[] }> = {
   last_vote: { label: "Gewählt", options: VOTES },
-  quadrant: { label: "Selbsteinschätzung", options: QUADRANTS },
+  quadrant: { label: "Selbstbild", options: QUADRANTS },
   age_group: { label: "Alter", options: AGE_GROUPS },
   state: { label: "Bundesland", options: STATES },
   area: { label: "Wohnort", options: AREAS },

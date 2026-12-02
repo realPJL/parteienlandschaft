@@ -28,11 +28,13 @@ export default function FilterBar({ filters, onChange, title = "Filter: Wer hat 
         )}
       </div>
       <div
-        className={`grid grid-cols-2 gap-3 ${compact ? "sm:grid-cols-3 lg:grid-cols-4" : "sm:grid-cols-4 lg:grid-cols-7"} ${disabled ? "pointer-events-none opacity-40" : ""}`}
+        className={`grid grid-cols-2 gap-x-4 gap-y-3 ${compact ? "sm:grid-cols-3 lg:grid-cols-4" : "sm:grid-cols-4 lg:grid-cols-7"} ${disabled ? "pointer-events-none opacity-40" : ""}`}
       >
         {FIELDS.map((f) => (
-          <label key={f.key} className="block text-xs">
-            <span className="mb-1 block font-medium text-muted">{f.label}</span>
+          <label key={f.key} className="block min-w-0 text-xs">
+            <span className="mb-1 block truncate font-medium text-muted" title={f.label}>
+              {f.label}
+            </span>
             <select
               className={`select ${filters[f.key] ? "border-accent" : ""}`}
               value={filters[f.key] ?? ""}
