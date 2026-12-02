@@ -377,7 +377,8 @@ export default function Page() {
         <li>
           <b>Zu schnell</b>: weniger als {MIN_BASE_MS / 1000} Sekunden plus {fmt1(MIN_PER_PARTY_MS / 1000)} Sekunden
           pro eingeordneter Partei. Die Zeit misst der Server: Beim Start der Umfrage gibt er einen signierten
-          Zeitstempel aus, der beim Absenden mitgeschickt wird.
+          Zeitstempel aus, der beim Absenden mitgeschickt wird. Scheitert der Abruf (z.B. Funkloch), versucht die
+          Seite es im Hintergrund erneut.
         </li>
         <li>
           <b>Ohne gültigen Zeitstempel</b>: Die Abgabe kam nicht über die Umfrage, sondern direkt an die

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Slider from "@/components/Slider";
@@ -105,11 +105,29 @@ export default function Survey() {
     try {
       setAlready(!!localStorage.getItem(MINE_KEY));
     } catch {}
-    fetch("/api/start")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d?.ticket && setTicket(d.ticket))
-      .catch(() => {});
   }, []);
+
+  // Start-Ticket holen; bei Netzwerkfehlern mit wachsenden Abständen erneut versuchen
+  // (1, 2, 4, 8, 16 s) und zusätzlich bei jedem Weiterklicken. Beim Absenden selbst wird
+  // NICHT mehr geholt: Ein frisches Ticket wäre wenige Millisekunden alt und damit "zu schnell".
+  const ticketRef = useRef<string | null>(null);
+  const loading = useRef(false);
+  const loadTicket = useCallback((attempt = 0) => {
+    if (ticketRef.current || loading.current) return;
+    loading.current = true;
+    fetch("/api/start", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d: { ticket?: string }) => {
+        if (!d.ticket) throw new Error();
+        ticketRef.current = d.ticket;
+        setTicket(d.ticket);
+      })
+      .catch(() => {
+        if (attempt < 5) setTimeout(() => loadTicket(attempt + 1), 1000 * 2 ** attempt);
+      })
+      .finally(() => (loading.current = false));
+  }, []);
+  useEffect(() => loadTicket(), [loadTicket]);
 
   const ratedIds = useMemo(
     () => (order ?? []).filter((id) => ratings[id]),
@@ -126,6 +144,7 @@ export default function Survey() {
   }, [stage, idx, order]);
 
   const go = (s: Stage, i = 0) => {
+    loadTicket(); // falls der Start-Abruf bisher fehlgeschlagen ist
     setStage(s);
     setIdx(i);
     setError(null);
