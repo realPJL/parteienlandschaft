@@ -4,6 +4,9 @@ import { POST as submit } from "@/app/api/submit/route";
 import { POST as extend } from "@/app/api/extend/route";
 import { GET as health } from "@/app/api/health/route";
 import { getDb } from "@/lib/db";
+import { getResults, getTotalSubmissions } from "@/lib/results";
+import { FLAG } from "@/lib/plausibility";
+import { issueTicket } from "@/lib/ticket";
 import { clearDb } from "./helpers";
 
 beforeEach(clearDb);
@@ -58,6 +61,44 @@ describe("/api/submit", () => {
     }
     expect(codes).toEqual([200, 200, 200, 429]);
     expect((await submit(req("/api/submit", valid, "5.6.7.8"))).status).toBe(200);
+  });
+});
+
+describe("Plausibilitätsprüfung beim Absenden", () => {
+  const five = {
+    ...valid,
+    ratings: [
+      { party: "spd", econ: -2, social: -1 },
+      { party: "cdu", econ: 4, social: 3 },
+      { party: "gruene", econ: -3, social: -6 },
+      { party: "afd", econ: 6, social: 8.5 },
+      { party: "fdp", econ: 7, social: -3 },
+    ],
+  };
+  const oldTicket = () => issueTicket(Date.now() - 10 * 60_000);
+  const flags = () => (getDb().prepare("SELECT flags FROM submissions ORDER BY id").all() as { flags: number }[]).map((r) => r.flags);
+
+  it("normale Abgabe mit Ticket zählt, ohne Ticket wird sie markiert und nirgends mitgezählt", async () => {
+    expect((await submit(req("/api/submit", { ...valid, ticket: oldTicket() }))).status).toBe(200);
+    expect((await submit(req("/api/submit", valid))).status).toBe(200); // gleiche Antwort für Bots
+    expect(flags()).toEqual([0, FLAG.NO_TICKET]);
+    expect(getTotalSubmissions()).toBe(1);
+    expect(getResults({}).parties.find((p) => p.party === "spd")!.n).toBe(1);
+    const dur = getDb().prepare("SELECT duration_ms FROM submissions ORDER BY id LIMIT 1").get() as { duration_ms: number };
+    expect(dur.duration_ms).toBeGreaterThanOrEqual(10 * 60_000);
+  });
+
+  it("zu schnell und doppelt", async () => {
+    await submit(req("/api/submit", { ...five, ticket: issueTicket(Date.now() - 2_000) }));
+    await submit(req("/api/submit", { ...five, ticket: oldTicket() }));
+    expect(flags()).toEqual([FLAG.FAST, FLAG.DUPLICATE]);
+    expect(getTotalSubmissions()).toBe(0);
+  });
+
+  it("markierte Abgaben zählen beim Rate-Limit trotzdem mit", async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 4; i++) codes.push((await submit(req("/api/submit", valid, "9.9.9.9"))).status);
+    expect(codes).toEqual([200, 200, 200, 429]);
   });
 });
 

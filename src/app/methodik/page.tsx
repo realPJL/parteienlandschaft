@@ -20,6 +20,16 @@ import {
 import { fmt1 } from "@/lib/labels";
 import { getSelfImage } from "@/lib/selfimage";
 import { DEMO_SIZE, DEMO_UNTIL } from "@/lib/demo";
+import { getFlagStats } from "@/lib/flagstats";
+import {
+  DUPLICATE_MIN_PARTIES,
+  DUPLICATE_WINDOW_MS,
+  EXTREME_MIN_PARTIES,
+  EXTREME_SHARE,
+  MIN_BASE_MS,
+  MIN_PER_PARTY_MS,
+  SAME_MIN_PARTIES,
+} from "@/lib/plausibility";
 import { RATE_LIMIT } from "@/lib/limits";
 import { getTotalSubmissions, MIN_N, POINTS_PER_PARTY } from "@/lib/results";
 
@@ -48,12 +58,14 @@ const TOC = [
   ["eigenbild", "Eigenbild und Fremdbild"],
   ["beispieldaten", "Beispieldaten in der Startphase"],
   ["manipulation", "Schutz vor Manipulation"],
+  ["plausibilitaet", "Plausibilitätsprüfung"],
   ["grenzen", "Grenzen"],
 ] as const;
 
 export default function Page() {
   const insights = getInsights();
   const selfImage = getSelfImage();
+  const flagStats = getFlagStats();
   const total = getTotalSubmissions();
   const pThreshold = INSIGHT_ALPHA / Math.max(1, insights.tests);
   const ttlMin = Math.round(IP_HASH_TTL_MS / 60_000);
@@ -353,6 +365,59 @@ export default function Page() {
       <p className="text-sm text-muted">
         Code: <Src path="src/app/api/submit/route.ts" />, <Src path="src/app/api/extend/route.ts" />, Tests:{" "}
         <Src path="tests/api.test.ts" />
+      </p>
+
+      <h2 id="plausibilitaet">Plausibilitätsprüfung</h2>
+      <p>
+        Jede Abgabe wird beim Absenden automatisch geprüft. Auffällige Abgaben werden <b>markiert, nicht gelöscht</b>{" "}
+        – sie zählen in keiner Auswertung mit (auch nicht bei der Teilnehmerzahl), bleiben aber gespeichert, damit die
+        Regeln später angepasst werden können. Markiert wird, wenn mindestens eine Regel greift:
+      </p>
+      <ul>
+        <li>
+          <b>Zu schnell</b>: weniger als {MIN_BASE_MS / 1000} Sekunden plus {fmt1(MIN_PER_PARTY_MS / 1000)} Sekunden
+          pro eingeordneter Partei. Die Zeit misst der Server: Beim Start der Umfrage gibt er einen signierten
+          Zeitstempel aus, der beim Absenden mitgeschickt wird.
+        </li>
+        <li>
+          <b>Ohne gültigen Zeitstempel</b>: Die Abgabe kam nicht über die Umfrage, sondern direkt an die
+          Schnittstelle (typisch für Skripte), oder der Zeitstempel wurde verändert.
+        </li>
+        <li>
+          <b>Nur Extremwerte</b>: mindestens {EXTREME_MIN_PARTIES} Parteien und mindestens{" "}
+          {Math.round(EXTREME_SHARE * 100)} % aller Werte ganz am Rand ({signed(AXIS_MIN)} oder {signed(AXIS_MAX)}).
+        </li>
+        <li>
+          <b>Alles auf einem Punkt</b>: mindestens {SAME_MIN_PARTIES} Parteien, alle exakt gleich eingeordnet.
+        </li>
+        <li>
+          <b>Doppelt</b>: exakt dieselben Einordnungen (mindestens {DUPLICATE_MIN_PARTIES} Parteien) wie eine andere
+          Abgabe der letzten {Math.round(DUPLICATE_WINDOW_MS / 3600_000)} Stunden. Dafür wird ein Fingerabdruck der
+          Einordnungen gespeichert, keine Daten über die Person.
+        </li>
+      </ul>
+      <div className="mb-4 rounded-xl border border-border p-4 text-sm">
+        <b>Gerade jetzt</b>: {flagStats.flagged.toLocaleString("de-DE")} von{" "}
+        {flagStats.total.toLocaleString("de-DE")} Abgaben herausgerechnet
+        {flagStats.flagged > 0 && (
+          <>
+            {" "}
+            (zu schnell: {flagStats.byFlag.FAST}, ohne Zeitstempel: {flagStats.byFlag.NO_TICKET}, nur Extremwerte:{" "}
+            {flagStats.byFlag.EXTREME}, ein Punkt: {flagStats.byFlag.SAME}, doppelt: {flagStats.byFlag.DUPLICATE};
+            Mehrfachnennung möglich)
+          </>
+        )}
+        .
+      </div>
+      <p>
+        Wer markiert wurde, bekommt keinen Hinweis – sonst ließen sich die Regeln leicht austesten. Ehrliche
+        Teilnahmen lösen sie praktisch nie aus, und dein persönliches Ergebnis funktioniert in jedem Fall. Die Regeln
+        fangen plumpe Manipulation ab; gegen viele Menschen, die sich absprechen und normal ausfüllen, helfen sie
+        nicht.
+      </p>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/lib/plausibility.ts" />, <Src path="src/lib/ticket.ts" />, Tests:{" "}
+        <Src path="tests/plausibility.test.ts" />
       </p>
 
       <h2 id="grenzen">Grenzen</h2>

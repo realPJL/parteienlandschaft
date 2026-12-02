@@ -43,6 +43,11 @@ export default function Page() {
         </li>
         <li>den Zeitpunkt der Abgabe,</li>
         <li>
+          zur Erkennung von Spam und Manipulation: wie lange das Ausfüllen gedauert hat (gemessen über einen
+          signierten Startzeitpunkt, der nur eine Uhrzeit enthält) und einen Fingerabdruck (Hash) deiner
+          Einordnungen, um exakt gleiche Mehrfachabgaben zu erkennen. Beides enthält keine Angaben zu deiner Person,
+        </li>
+        <li>
           einen kryptografischen Hash deiner IP-Adresse (mit geheimem Salt, die IP selbst wird nicht gespeichert).
           Er dient nur dazu, Mehrfachabgaben zu begrenzen, und wird nach einer Stunde automatisch gelöscht.
         </li>

@@ -96,6 +96,8 @@ export default function Survey() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [already, setAlready] = useState(false);
+  // Signierter Startzeitpunkt (Plausibilitätsprüfung der Ausfülldauer, siehe /methodik)
+  const [ticket, setTicket] = useState<string | null>(null);
 
   // Zufällige Reihenfolge erst im Browser (vermeidet Hydration-Mismatch)
   useEffect(() => {
@@ -103,6 +105,10 @@ export default function Survey() {
     try {
       setAlready(!!localStorage.getItem(MINE_KEY));
     } catch {}
+    fetch("/api/start")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.ticket && setTicket(d.ticket))
+      .catch(() => {});
   }, []);
 
   const ratedIds = useMemo(
@@ -167,6 +173,7 @@ export default function Survey() {
         interest: profile.interest ? Number(profile.interest) : null,
       },
       website: honeypot,
+      ticket,
     };
     try {
       const data = await post("/api/submit", payload);

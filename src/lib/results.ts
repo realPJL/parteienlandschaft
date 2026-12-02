@@ -78,7 +78,7 @@ export function getResults(f: Filters, invert = false, db: Database.Database = g
   const { sql, args } = whereClause(f, invert);
   const filtered = invert || Object.keys(f).length > 0;
 
-  const total = (db.prepare(`SELECT COUNT(*) AS c FROM submissions s ${sql}`).get(...args) as { c: number }).c;
+  const total = (db.prepare(`SELECT COUNT(*) AS c FROM valid_submissions s ${sql}`).get(...args) as { c: number }).c;
 
   const aggRows = db
     .prepare(
@@ -86,7 +86,7 @@ export function getResults(f: Filters, invert = false, db: Database.Database = g
               AVG(r.econ) AS econ, AVG(r.social) AS social,
               AVG(r.econ * r.econ) AS econSq, AVG(r.social * r.social) AS socialSq,
               ${extraCols("r.")}
-       FROM ratings r JOIN submissions s ON s.id = r.submission_id
+       FROM ratings r JOIN valid_submissions s ON s.id = r.submission_id
        ${sql} GROUP BY r.party_id`
     )
     .all(...args) as ({ party: string; n: number; econ: number; social: number; econSq: number; socialSq: number } &
@@ -94,7 +94,7 @@ export function getResults(f: Filters, invert = false, db: Database.Database = g
   const agg = new Map(aggRows.map((r) => [r.party, r]));
 
   const pointsStmt = db.prepare(
-    `SELECT r.econ, r.social FROM ratings r JOIN submissions s ON s.id = r.submission_id
+    `SELECT r.econ, r.social FROM ratings r JOIN valid_submissions s ON s.id = r.submission_id
      ${sql ? sql + " AND" : "WHERE"} r.party_id = ? ORDER BY RANDOM() LIMIT ${POINTS_PER_PARTY}`
   );
 
@@ -125,23 +125,23 @@ export function getResults(f: Filters, invert = false, db: Database.Database = g
 
   const selfWhere = sql ? `${sql} AND s.self_econ IS NOT NULL` : "WHERE s.self_econ IS NOT NULL";
   const selfAgg = db
-    .prepare(`SELECT COUNT(*) AS n, AVG(s.self_econ) AS econ, AVG(s.self_social) AS social FROM submissions s ${selfWhere}`)
+    .prepare(`SELECT COUNT(*) AS n, AVG(s.self_econ) AS econ, AVG(s.self_social) AS social FROM valid_submissions s ${selfWhere}`)
     .get(...args) as { n: number; econ: number | null; social: number | null };
   const selfHidden = filtered && selfAgg.n < MIN_N;
   const selfExtra = extraStats(
-    db.prepare(`SELECT ${extraCols("s.self_")} FROM submissions s ${sql}`).get(...args) as Record<string, number | null>,
+    db.prepare(`SELECT ${extraCols("s.self_")} FROM valid_submissions s ${sql}`).get(...args) as Record<string, number | null>,
     minExtra
   );
   const extended = (
     db
-      .prepare(`SELECT COUNT(*) AS c FROM submissions s ${sql ? `${sql} AND` : "WHERE"} s.extended_at IS NOT NULL`)
+      .prepare(`SELECT COUNT(*) AS c FROM valid_submissions s ${sql ? `${sql} AND` : "WHERE"} s.extended_at IS NOT NULL`)
       .get(...args) as { c: number }
   ).c;
   const selfPoints = selfHidden
     ? []
     : (
         db
-          .prepare(`SELECT s.self_econ AS econ, s.self_social AS social FROM submissions s ${selfWhere} ORDER BY RANDOM() LIMIT 300`)
+          .prepare(`SELECT s.self_econ AS econ, s.self_social AS social FROM valid_submissions s ${selfWhere} ORDER BY RANDOM() LIMIT 300`)
           .all(...args) as { econ: number; social: number }[]
       ).map((r) => [r.econ, r.social] as [number, number]);
 
@@ -162,5 +162,5 @@ export function getResults(f: Filters, invert = false, db: Database.Database = g
 }
 
 export function getTotalSubmissions(db: Database.Database = getDb()): number {
-  return (db.prepare("SELECT COUNT(*) AS c FROM submissions").get() as { c: number }).c;
+  return (db.prepare("SELECT COUNT(*) AS c FROM valid_submissions").get() as { c: number }).c;
 }

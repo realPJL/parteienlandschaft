@@ -46,7 +46,7 @@ function pickAxes(axes: AxisDiff[]): AxisDiff[] {
 export function computeInsights(db: Database.Database = getDb()): InsightsResponse {
 
   const totals = new Map<string, Sums>();
-  for (const r of db.prepare(`SELECT r.party_id AS party, ${SUM_COLS} FROM ratings r GROUP BY r.party_id`).all() as Row[]) {
+  for (const r of db.prepare(`SELECT r.party_id AS party, ${SUM_COLS} FROM ratings r JOIN valid_submissions s ON s.id = r.submission_id GROUP BY r.party_id`).all() as Row[]) {
     totals.set(r.party as string, toSums(r));
   }
 
@@ -58,7 +58,7 @@ export function computeInsights(db: Database.Database = getDb()): InsightsRespon
     const rows = db
       .prepare(
         `SELECT ${DIM_SQL[dim]} AS g, r.party_id AS party, ${SUM_COLS}
-         FROM ratings r JOIN submissions s ON s.id = r.submission_id
+         FROM ratings r JOIN valid_submissions s ON s.id = r.submission_id
          WHERE ${DIM_SQL[dim]} IS NOT NULL
          GROUP BY g, r.party_id`
       )

@@ -21,6 +21,7 @@ export const submissionSchema = z.object({
     interest: z.number().int().min(1).max(5).nullable().optional(),
   }),
   website: z.string().max(0).optional(), // Honeypot – muss leer bleiben
+  ticket: z.string().max(64).nullish(), // Start-Ticket für die Ausfülldauer
 });
 
 export type Submission = z.infer<typeof submissionSchema>;

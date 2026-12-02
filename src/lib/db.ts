@@ -62,6 +62,15 @@ function migrate(db: Database.Database) {
   // Token, um die eigene Abgabe kurz danach um die Zusatzachsen zu ergänzen (nur als Hash gespeichert)
   add("submissions", "extend_token_hash", "TEXT");
   add("submissions", "extended_at", "INTEGER");
+  // Plausibilitätsprüfung (v3): markierte Abgaben bleiben gespeichert, zählen aber nirgends mit
+  add("submissions", "flags", "INTEGER NOT NULL DEFAULT 0");
+  add("submissions", "duration_ms", "INTEGER");
+  add("submissions", "fingerprint", "TEXT");
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS idx_sub_fingerprint ON submissions(fingerprint, created_at);
+    -- Alle Auswertungen lesen nur hieraus
+    CREATE VIEW IF NOT EXISTS valid_submissions AS SELECT * FROM submissions WHERE flags = 0;
+  `);
 }
 
 export function getDb(): Database.Database {

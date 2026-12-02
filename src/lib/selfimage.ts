@@ -26,7 +26,7 @@ export function computeSelfImage(db: Database.Database = getDb()): SelfImageResp
   const rows = db
     .prepare(
       `SELECT r.party_id AS party, (s.last_vote IS r.party_id) AS own, ${SUM_COLS}
-       FROM ratings r JOIN submissions s ON s.id = r.submission_id
+       FROM ratings r JOIN valid_submissions s ON s.id = r.submission_id
        GROUP BY r.party_id, own`
     )
     .all() as Row[];
@@ -35,7 +35,7 @@ export function computeSelfImage(db: Database.Database = getDb()): SelfImageResp
   const voterRows = db
     .prepare(
       `SELECT last_vote AS party, COUNT(*) AS n, AVG(self_econ) AS econ, AVG(self_social) AS social
-       FROM submissions WHERE last_vote IS NOT NULL AND self_econ IS NOT NULL GROUP BY last_vote`
+       FROM valid_submissions WHERE last_vote IS NOT NULL AND self_econ IS NOT NULL GROUP BY last_vote`
     )
     .all() as { party: string; n: number; econ: number; social: number }[];
   const voterMap = new Map(voterRows.map((v) => [v.party, v]));
