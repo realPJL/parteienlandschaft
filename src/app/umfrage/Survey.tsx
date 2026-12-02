@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Slider from "@/components/Slider";
-import Compass from "@/components/Compass";
+import { type CompassMarker } from "@/components/Compass";
+import CompassPicker from "@/components/CompassPicker";
 import { AXES, EXTRA_AXES, type ExtraAxis } from "@/config/axes";
 import { PARTIES, partyById, type Party } from "@/config/parties";
 import { MINE_KEY, type Mine } from "@/lib/filters";
@@ -207,6 +208,14 @@ export default function Survey() {
     }
   }
 
+  /** Bereits eingeordnete Parteien als blasse Orientierungspunkte */
+  const markersFor = (ids: string[]): CompassMarker[] =>
+    ids.flatMap((id) => {
+      const p = partyById(id)!;
+      const r = ratings[id];
+      return r ? [{ id, label: p.short, color: p.color, ...r }] : [];
+    });
+
   if (!order) return <div className="py-20 text-center text-muted">Lade…</div>;
 
   // Fortschritt
@@ -260,45 +269,31 @@ export default function Survey() {
       {party && (
         <div className="card" key={party.id}>
           <PartyHeader party={party} />
-          <div className="mt-6 grid gap-6 sm:grid-cols-[1fr_180px] sm:items-center">
-            <div className="space-y-6">
-              <AxisSlider
-                axis="econ"
-                value={current.econ}
-                onChange={(econ) => setCurrent((c) => ({ ...c, econ }))}
-                color={party.color}
-              />
-              <AxisSlider
-                axis="social"
-                value={current.social}
-                onChange={(social) => setCurrent((c) => ({ ...c, social }))}
-                color={party.color}
-              />
-            </div>
-            <div className="mx-auto w-40 sm:w-full">
-              <Compass
-                compact
-                size={180}
-                markers={
-                  isComplete(current)
-                    ? [
-                        {
-                          id: party.id,
-                          label: party.short,
-                          color: party.color,
-                          ...current,
-                        },
-                      ]
-                    : []
-                }
-              />
-            </div>
+          <div className="mx-auto mt-4 max-w-md">
+            <CompassPicker
+              value={current}
+              onChange={setCurrent}
+              label={party.short}
+              color={party.color}
+              name={`Position von ${party.acc}`}
+              prompt={`Wo siehst du ${party.acc}? Tippe in den Kompass.`}
+              others={markersFor(ratedIds.filter((id) => id !== party.id))}
+            />
           </div>
-          {!isComplete(current) && (
-            <p className="mt-6 text-sm text-muted">
-              Tipp beide Regler an – oder wähle „Kenne ich nicht“.
-            </p>
-          )}
+          <SliderAlternative>
+            <AxisSlider
+              axis="econ"
+              value={current.econ}
+              onChange={(econ) => setCurrent((c) => ({ ...c, econ }))}
+              color={party.color}
+            />
+            <AxisSlider
+              axis="social"
+              value={current.social}
+              onChange={(social) => setCurrent((c) => ({ ...c, social }))}
+              color={party.color}
+            />
+          </SliderAlternative>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
             <button
               className="btn-ghost"
@@ -330,10 +325,19 @@ export default function Survey() {
           <p className="mt-1 text-sm text-muted">
             Damit man später filtern kann, wie z.B. Linke die Parteien sehen.
           </p>
-          <div
-            className={`mt-6 grid gap-6 sm:grid-cols-[1fr_180px] sm:items-center ${selfSkip ? "pointer-events-none opacity-40" : ""}`}
-          >
-            <div className="space-y-6">
+          <div className={selfSkip ? "pointer-events-none opacity-40" : ""} aria-disabled={selfSkip}>
+            <div className="mx-auto mt-4 max-w-md">
+              <CompassPicker
+                value={self}
+                onChange={setSelf}
+                label="Du"
+                color="var(--accent)"
+                name="Deine eigene Position"
+                prompt="Wo stehst du selbst? Tippe in den Kompass."
+                others={markersFor(ratedIds)}
+              />
+            </div>
+            <SliderAlternative>
               <AxisSlider
                 axis="econ"
                 hints={false}
@@ -346,25 +350,7 @@ export default function Survey() {
                 value={self.social}
                 onChange={(social) => setSelf((c) => ({ ...c, social }))}
               />
-            </div>
-            <div className="mx-auto w-40 sm:w-full">
-              <Compass
-                compact
-                size={180}
-                markers={
-                  isComplete(self)
-                    ? [
-                        {
-                          id: "self",
-                          label: "Du",
-                          color: "var(--accent)",
-                          ...self,
-                        },
-                      ]
-                    : []
-                }
-              />
-            </div>
+            </SliderAlternative>
           </div>
           <SkipBox checked={selfSkip} onChange={setSelfSkip} />
           <div className="mt-8 flex justify-between">
@@ -610,6 +596,16 @@ function PartyHeader({ party }: { party: Party }) {
       </div>
       <p className="mt-1 text-sm text-muted">{party.name}</p>
     </>
+  );
+}
+
+/** Regler als genaue / barrierefreie Alternative zum Zieh-Kompass (gleicher State, immer synchron) */
+function SliderAlternative({ children }: { children: React.ReactNode }) {
+  return (
+    <details className="mt-4 rounded-xl border border-border px-4 py-3">
+      <summary className="cursor-pointer text-sm text-muted">Lieber mit Schiebereglern einstellen</summary>
+      <div className="mt-4 space-y-6">{children}</div>
+    </details>
   );
 }
 

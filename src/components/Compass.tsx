@@ -31,6 +31,9 @@ type Props = {
 
 const SPAN = AXIS_MAX - AXIS_MIN;
 
+/** Rand um die Kompassfläche (in viewBox-Einheiten) – auch für die Klick-Umrechnung im CompassPicker */
+export const compassPad = (compact = false) => (compact ? 8 : 34);
+
 export default function Compass({
   markers,
   showPoints = false,
@@ -41,7 +44,7 @@ export default function Compass({
   highlight,
   watermark,
 }: Props) {
-  const pad = compact ? 8 : 34;
+  const pad = compassPad(compact);
   const inner = size - pad * 2;
   // x: Wirtschaft links→rechts, y: oben konservativ, unten progressiv
   const x = (v: number) => pad + ((v - AXIS_MIN) / SPAN) * inner;

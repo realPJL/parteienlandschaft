@@ -96,7 +96,7 @@ export default function Page() {
 
       <h2 id="fragen">Was gefragt wird</h2>
       <p>
-        Jede Partei wird auf Schiebereglern von <code>{signed(AXIS_MIN)}</code> bis <code>{signed(AXIS_MAX)}</code> (in
+        Jede Partei wird auf einer Skala von <code>{signed(AXIS_MIN)}</code> bis <code>{signed(AXIS_MAX)}</code> (in
         0,5er-Schritten) eingeordnet:
       </p>
       <ul>
@@ -113,8 +113,18 @@ export default function Page() {
           am Anfang (mit mehr Aufmerksamkeit) oder am Ende (mit mehr Ermüdung) stehen.
         </li>
         <li>
-          Die Regler haben <b>keinen Startwert</b>. Weiter geht es erst, wenn beide gesetzt sind – sonst würde
-          schnelles Durchklicken alle Parteien in die Mitte ziehen. „Kenne ich nicht“ überspringt eine Partei.
+          Wirtschaft und Gesellschaft werden durch <b>Tippen oder Ziehen auf einem Kompass</b> eingeordnet (beide
+          Achsen auf einmal); wer mag, nutzt stattdessen zwei Schieberegler oder die Pfeiltasten – alle Wege liefern
+          dieselben Werte. Die Zusatzthemen werden mit Reglern beantwortet.
+        </li>
+        <li>
+          Es gibt <b>keinen Startwert</b>. Weiter geht es erst, wenn eine Position gesetzt ist – sonst würde schnelles
+          Durchklicken alle Parteien in die Mitte ziehen. „Kenne ich nicht“ überspringt eine Partei.
+        </li>
+        <li>
+          Auf dem Kompass werden die <b>bereits eingeordneten Parteien blass angezeigt</b>. Das erleichtert, Parteien
+          relativ zueinander einzuordnen („etwas links von …“), kann die Antworten aber auch beeinflussen. Ältere
+          Abgaben (vor Dezember 2026) entstanden nur mit Schiebereglern und ohne diese Orientierungspunkte.
         </li>
         <li>
           Danach: die eigene Position auf denselben Achsen und freiwillige Angaben (Alter, Bundesland, Wohnort,
