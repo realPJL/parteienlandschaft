@@ -69,7 +69,8 @@ export function groupLabel(dim: FilterKey, value: string): string {
 
 /** Kurzbeschreibung eines Filtersatzes, z.B. "Grünen-Wählende" oder "Alter: 18–24 · Bayern" */
 export function filtersLabel(f: Filters): string {
-  const keys = Object.keys(f) as FilterKey[];
+  // Feste Reihenfolge (wie in der Filterleiste), unabhängig von der Klickreihenfolge
+  const keys = (Object.keys(DIM_OPTIONS) as FilterKey[]).filter((k) => f[k]);
   if (keys.length === 0) return "Alle";
   if (keys.length === 1) return groupLabel(keys[0], f[keys[0]]!);
   return keys

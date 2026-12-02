@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image bauen und starten
+        run: |
+          docker compose up -d --build
+          for i in $(seq 1 30); do
+            s=$(docker inspect -f '{{.State.Health.Status}}' parteienlandschaft-app-1)
+            [ "$s" = healthy ] && break
+            sleep 2
+          done
+          echo "Health: $s"
+          [ "$s" = healthy ]
+        env:
+          IP_SALT: ci
+      - name: Smoke-Test
+        run: |
+          for p in / /umfrage /ergebnisse /vergleich /impressum /datenschutz /api/health /api/insights; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3010$p")
+            echo "$p $code"
+            [ "$code" = 200 ]
+          done
+      - name: Backup-Skript testen
+        run: |
+          IP_SALT=ci deploy/backup.sh "$RUNNER_TEMP/backups" 14
+          ls -l "$RUNNER_TEMP/backups"
+      - if: failure()
+        run: docker compose logs app
+        env:
+          IP_SALT: ci

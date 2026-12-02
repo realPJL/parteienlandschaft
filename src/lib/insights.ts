@@ -71,7 +71,8 @@ function pickAxes(axes: AxisDiff[]): AxisDiff[] {
   return [axes[0], firstExtra];
 }
 
-function compute(): InsightsResponse {
+/** Ungecachte Berechnung (für Tests direkt nutzbar) */
+export function computeInsights(): InsightsResponse {
   const db = getDb();
 
   const totals = new Map<string, Sums>();
@@ -174,6 +175,6 @@ let cache: { at: number; value: InsightsResponse } | null = null;
 
 export function getInsights(): InsightsResponse {
   const now = Date.now();
-  if (!cache || now - cache.at > CACHE_MS) cache = { at: now, value: compute() };
+  if (!cache || now - cache.at > CACHE_MS) cache = { at: now, value: computeInsights() };
   return cache.value;
 }
