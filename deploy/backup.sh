@@ -8,6 +8,7 @@
 # Cron (als root), z.B. /etc/cron.d/parteienlandschaft-backup:
 #   15 3 * * * root /opt/parteienlandschaft/deploy/backup.sh >> /var/log/parteienlandschaft-backup.log 2>&1
 set -euo pipefail
+# Hinweis: "docker compose exec" liest sonst stdin – daher überall </dev/null
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="${1:-/var/backups/parteienlandschaft}"
@@ -23,9 +24,9 @@ docker compose exec -T app node -e "
   const Database = require('better-sqlite3');
   const db = new Database(process.env.DB_PATH || '/app/data/app.db', { readonly: true });
   db.backup('$TMP').then(() => { db.close(); }).catch((e) => { console.error(e); process.exit(1); });
-"
+" </dev/null
 docker compose cp "app:$TMP" "$DEST/app-$STAMP.db"
-docker compose exec -T app rm -f "$TMP"
+docker compose exec -T app rm -f "$TMP" </dev/null
 
 # Plausibilitätscheck: Datei muss eine SQLite-DB sein
 head -c 15 "$DEST/app-$STAMP.db" | grep -q "SQLite format 3" || { echo "Backup ungültig!" >&2; exit 1; }
