@@ -1,5 +1,6 @@
 import { getDb } from "./db";
-import { ALL_AXES, CORE_AXES, type AxisKey } from "@/config/axes";
+import { ALL_AXES, CORE_AXES } from "@/config/axes";
+import { pTwoSided, SUM_COLS, toSums, welch, type Row, type Sums } from "./stats";
 import type { AxisDiff, FilterKey, Insight, InsightsResponse } from "./filters";
 
 /** Mindestgröße beider Gruppen, damit ein Vergleich überhaupt geprüft wird */
@@ -30,42 +31,6 @@ const DIM_SQL: Record<FilterKey, string> = {
     WHEN s.self_econ > 0 AND s.self_social < 0 THEN 'rp'
     WHEN s.self_econ > 0 AND s.self_social > 0 THEN 'rk' END`,
 };
-
-/** Anzahl, Summe, Quadratsumme je Achse (Zusatzachsen können NULL sein → eigene Anzahl) */
-type Sums = Record<AxisKey, { n: number; s: number; s2: number }>;
-type Row = Record<string, number | string | null>;
-
-const SUM_COLS = ALL_AXES.map((a) => `COUNT(r.${a}) AS ${a}_n, SUM(r.${a}) AS ${a}_s, SUM(r.${a}*r.${a}) AS ${a}_s2`).join(
-  ", "
-);
-
-function toSums(row: Row): Sums {
-  const out = {} as Sums;
-  for (const a of ALL_AXES) {
-    out[a] = { n: Number(row[`${a}_n`] ?? 0), s: Number(row[`${a}_s`] ?? 0), s2: Number(row[`${a}_s2`] ?? 0) };
-  }
-  return out;
-}
-
-/** Zweiseitiger p-Wert der Standardnormalverteilung (erfc nach Abramowitz & Stegun 7.1.26) */
-function pTwoSided(z: number): number {
-  const x = Math.abs(z) / Math.SQRT2;
-  const t = 1 / (1 + 0.3275911 * x);
-  const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
-  return poly * Math.exp(-x * x);
-}
-
-/** Welch-Test-Statistik (Normalapproximation, beide Gruppen ≥ INSIGHT_MIN_N) */
-function axisDiff(axis: AxisKey, a: Sums[AxisKey], b: Sums[AxisKey]): AxisDiff | null {
-  if (a.n < INSIGHT_MIN_N || b.n < INSIGHT_MIN_N) return null;
-  const ma = a.s / a.n;
-  const mb = b.s / b.n;
-  const va = Math.max(0, (a.s2 - a.n * ma * ma) / (a.n - 1));
-  const vb = Math.max(0, (b.s2 - b.n * mb * mb) / (b.n - 1));
-  const se = Math.sqrt(va / a.n + vb / b.n);
-  if (!(se > 0)) return null;
-  return { axis, group: ma, rest: mb, diff: ma - mb, z: (ma - mb) / se, nGroup: a.n, nRest: b.n };
-}
 
 /** Max. 2 Achsen pro Satz; ein auffälliges Zusatzthema wird dabei nicht verdrängt */
 function pickAxes(axes: AxisDiff[]): AxisDiff[] {
@@ -109,7 +74,7 @@ export function computeInsights(): InsightsResponse {
         const a = group[axis];
         // "Rest" = alle anderen Bewertungen dieser Partei (inkl. "keine Angabe")
         const b = { n: total[axis].n - a.n, s: total[axis].s - a.s, s2: total[axis].s2 - a.s2 };
-        const d = axisDiff(axis, a, b);
+        const d = welch(axis, a, b, INSIGHT_MIN_N);
         if (d) {
           tests++;
           diffs.push(d);

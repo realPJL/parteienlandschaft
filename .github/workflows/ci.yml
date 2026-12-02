@@ -38,7 +38,7 @@ jobs:
           IP_SALT: ci
       - name: Smoke-Test
         run: |
-          for p in / /umfrage /ergebnisse /vergleich /methodik /impressum /datenschutz /teilen/78 /opengraph-image /teilen/78/opengraph-image /api/health /api/insights; do
+          for p in / /umfrage /ergebnisse /vergleich /eigenbild /methodik /impressum /datenschutz /teilen/78 /opengraph-image /teilen/78/opengraph-image /api/health /api/insights; do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3010$p")
             echo "$p $code"
             [ "$code" = 200 ]

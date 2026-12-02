@@ -18,6 +18,7 @@ import {
   MAX_INSIGHTS,
 } from "@/lib/insights";
 import { fmt1 } from "@/lib/labels";
+import { getSelfImage } from "@/lib/selfimage";
 import { RATE_LIMIT } from "@/lib/limits";
 import { getTotalSubmissions, MIN_N, POINTS_PER_PARTY } from "@/lib/results";
 
@@ -43,12 +44,14 @@ const TOC = [
   ["filter", "Filter und Vergleiche"],
   ["ergebnis", "Dein persönliches Ergebnis"],
   ["auffaelligkeiten", "Auffälligkeiten"],
+  ["eigenbild", "Eigenbild und Fremdbild"],
   ["manipulation", "Schutz vor Manipulation"],
   ["grenzen", "Grenzen"],
 ] as const;
 
 export default function Page() {
   const insights = getInsights();
+  const selfImage = getSelfImage();
   const total = getTotalSubmissions();
   const pThreshold = INSIGHT_ALPHA / Math.max(1, insights.tests);
   const ttlMin = Math.round(IP_HASH_TTL_MS / 60_000);
@@ -252,8 +255,40 @@ export default function Page() {
         </li>
       </ul>
       <p className="text-sm text-muted">
-        Code: <Src path="src/lib/insights.ts" />, Tests: <Src path="tests/insights.test.ts" /> (u.a.: bei reinen
+        Code: <Src path="src/lib/insights.ts" />, <Src path="src/lib/stats.ts" />, Tests: <Src path="tests/insights.test.ts" /> (u.a.: bei reinen
         Zufallsdaten wird nichts gefunden)
+      </p>
+
+      <h2 id="eigenbild">Eigenbild und Fremdbild</h2>
+      <p>
+        Auf <Link href="/eigenbild">Eigenbild</Link> wird für jede Partei verglichen, wie ihre eigenen Wählenden sie
+        einordnen und wie alle anderen sie einordnen:
+      </p>
+      <ul>
+        <li>
+          <b>Eigenbild</b> = Durchschnitt der Einordnungen von Teilnehmenden, die bei der letzten Wahl genau diese
+          Partei angegeben haben. <b>Fremdbild</b> = Durchschnitt aller übrigen Einordnungen, auch von Teilnehmenden
+          ohne Angabe zur Wahl.
+        </li>
+        <li>Eine Partei erscheint, sobald mindestens {MIN_N} ihrer Wählenden sie eingeordnet haben.</li>
+        <li>
+          „Deutlicher Unterschied“ nach denselben Regeln wie bei den Auffälligkeiten: beide Seiten mindestens{" "}
+          {INSIGHT_MIN_N} Bewertungen, Unterschied mindestens {fmt1(INSIGHT_MIN_DIFF)} Punkt, Welch-Test mit
+          Bonferroni-Korrektur – hier über die Vergleiche dieser Seite (gerade{" "}
+          {selfImage.tests.toLocaleString("de-DE")}).
+        </li>
+        <li>
+          „Abstand“ ist der Abstand von Eigen- und Fremdbild auf dem Kompass: √(ΔWirtschaft² + ΔGesellschaft²).
+        </li>
+        <li>
+          „Näher an der Mitte“: Das Eigenbild liegt näher am Nullpunkt des Kompasses als das Fremdbild. „Näher an der
+          eigenen Position“: Das Eigenbild liegt näher an der durchschnittlichen Selbsteinschätzung der Wählenden als
+          das Fremdbild (nur, wenn mindestens {MIN_N} Wählende sich selbst eingeordnet haben).
+        </li>
+      </ul>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/lib/selfimage.ts" />, <Src path="src/lib/stats.ts" />, Tests:{" "}
+        <Src path="tests/selfimage.test.ts" />
       </p>
 
       <h2 id="manipulation">Schutz vor Manipulation</h2>

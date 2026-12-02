@@ -25,10 +25,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <Link href="/" className="text-lg font-bold tracking-tight">
             Parteien<span className="text-accent">landschaft</span>
           </Link>
-          <nav className="flex gap-4 text-sm font-medium text-muted">
+          <nav className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-sm font-medium text-muted">
             <Link href="/umfrage" className="hover:text-foreground">Mitmachen</Link>
             <Link href="/ergebnisse" className="hover:text-foreground">Ergebnisse</Link>
             <Link href="/vergleich" className="hover:text-foreground">Vergleichen</Link>
+            <Link href="/eigenbild" className="hover:text-foreground">Eigenbild</Link>
           </nav>
         </header>
         <main className="mx-auto max-w-5xl px-4 pb-16">{children}</main>

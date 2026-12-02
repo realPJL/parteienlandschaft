@@ -87,3 +87,30 @@ export type InsightsResponse = {
   minDiff: number;
   alpha: number;
 };
+
+export type SelfImageAxis = AxisDiff & { significant: boolean };
+export type Mean = { mean: number; n: number };
+
+/** Eigenbild (Wählende der Partei) vs. Fremdbild (alle anderen) einer Partei */
+export type SelfImageParty = {
+  party: string;
+  /** Wählende dieser Partei, die sie eingeordnet haben */
+  nOwn: number;
+  own: Partial<Record<AxisKey, Mean>>;
+  rest: Partial<Record<AxisKey, Mean>>;
+  /** Wo sich die Wählenden selbst verorten (Wirtschaft/Gesellschaft) */
+  voters: { econ: number; social: number; n: number } | null;
+  /** alle geprüften Achsen, sortiert nach Größe des Unterschieds */
+  axes: SelfImageAxis[];
+  /** Abstand von Eigen- und Fremdbild zur Selbstverortung der Wählenden (Kompass) */
+  toVoters: { own: number; rest: number } | null;
+};
+
+export type SelfImageResponse = {
+  parties: SelfImageParty[];
+  tests: number;
+  alpha: number;
+  minN: number;
+  testMinN: number;
+  minDiff: number;
+};
