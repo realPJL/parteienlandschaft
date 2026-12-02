@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { ALL_AXES, CORE_AXES, type AxisKey } from "@/config/axes";
 import type { AxisDiff, FilterKey, Insight, InsightsResponse } from "./filters";
 
 /** Mindestgröße beider Gruppen, damit ein Vergleich überhaupt geprüft wird */
@@ -8,6 +9,7 @@ export const INSIGHT_MIN_DIFF = 1;
 /** Fehlerniveau über ALLE Vergleiche zusammen (Bonferroni) */
 export const INSIGHT_ALPHA = 0.05;
 const MAX_INSIGHTS = 15;
+const EXTRA_SLOTS = 3;
 const CACHE_MS = 60_000;
 
 const DIM_SQL: Record<FilterKey, string> = {
@@ -24,7 +26,21 @@ const DIM_SQL: Record<FilterKey, string> = {
     WHEN s.self_econ > 0 AND s.self_social > 0 THEN 'rk' END`,
 };
 
-type Sums = { n: number; e: number; e2: number; s: number; s2: number };
+/** Anzahl, Summe, Quadratsumme je Achse (Zusatzachsen können NULL sein → eigene Anzahl) */
+type Sums = Record<AxisKey, { n: number; s: number; s2: number }>;
+type Row = Record<string, number | string | null>;
+
+const SUM_COLS = ALL_AXES.map((a) => `COUNT(r.${a}) AS ${a}_n, SUM(r.${a}) AS ${a}_s, SUM(r.${a}*r.${a}) AS ${a}_s2`).join(
+  ", "
+);
+
+function toSums(row: Row): Sums {
+  const out = {} as Sums;
+  for (const a of ALL_AXES) {
+    out[a] = { n: Number(row[`${a}_n`] ?? 0), s: Number(row[`${a}_s`] ?? 0), s2: Number(row[`${a}_s2`] ?? 0) };
+  }
+  return out;
+}
 
 /** Zweiseitiger p-Wert der Standardnormalverteilung (erfc nach Abramowitz & Stegun 7.1.26) */
 function pTwoSided(z: number): number {
@@ -34,109 +50,122 @@ function pTwoSided(z: number): number {
   return poly * Math.exp(-x * x);
 }
 
-/** Welch-Test-Statistik (Normalapproximation, Gruppen ≥ 15) */
-function axisDiff(a: Sums, b: Sums, sum: "e" | "s"): AxisDiff | null {
-  const sq = sum === "e" ? "e2" : "s2";
-  const ma = a[sum] / a.n;
-  const mb = b[sum] / b.n;
-  const va = Math.max(0, (a[sq] - a.n * ma * ma) / (a.n - 1));
-  const vb = Math.max(0, (b[sq] - b.n * mb * mb) / (b.n - 1));
+/** Welch-Test-Statistik (Normalapproximation, beide Gruppen ≥ INSIGHT_MIN_N) */
+function axisDiff(axis: AxisKey, a: Sums[AxisKey], b: Sums[AxisKey]): AxisDiff | null {
+  if (a.n < INSIGHT_MIN_N || b.n < INSIGHT_MIN_N) return null;
+  const ma = a.s / a.n;
+  const mb = b.s / b.n;
+  const va = Math.max(0, (a.s2 - a.n * ma * ma) / (a.n - 1));
+  const vb = Math.max(0, (b.s2 - b.n * mb * mb) / (b.n - 1));
   const se = Math.sqrt(va / a.n + vb / b.n);
   if (!(se > 0)) return null;
-  return { group: ma, rest: mb, diff: ma - mb, z: (ma - mb) / se };
+  return { axis, group: ma, rest: mb, diff: ma - mb, z: (ma - mb) / se, nGroup: a.n, nRest: b.n };
+}
+
+/** Max. 2 Achsen pro Satz; ein auffälliges Zusatzthema wird dabei nicht verdrängt */
+function pickAxes(axes: AxisDiff[]): AxisDiff[] {
+  if (axes.length <= 2) return axes;
+  const isCore = (d: AxisDiff) => (CORE_AXES as readonly string[]).includes(d.axis);
+  const firstExtra = axes.find((d) => !isCore(d));
+  if (!firstExtra || axes.slice(0, 2).includes(firstExtra)) return axes.slice(0, 2);
+  return [axes[0], firstExtra];
 }
 
 function compute(): InsightsResponse {
   const db = getDb();
 
   const totals = new Map<string, Sums>();
-  for (const r of db
-    .prepare(
-      `SELECT party_id AS party, COUNT(*) AS n, SUM(econ) AS e, SUM(econ*econ) AS e2, SUM(social) AS s, SUM(social*social) AS s2
-       FROM ratings GROUP BY party_id`
-    )
-    .all() as (Sums & { party: string })[]) {
-    totals.set(r.party, r);
+  for (const r of db.prepare(`SELECT r.party_id AS party, ${SUM_COLS} FROM ratings r GROUP BY r.party_id`).all() as Row[]) {
+    totals.set(r.party as string, toSums(r));
   }
 
-  type Candidate = Insight & { score: number };
+  type Candidate = { dim: FilterKey; value: string; party: string; diffs: AxisDiff[] };
   const candidates: Candidate[] = [];
   let tests = 0;
 
   for (const dim of Object.keys(DIM_SQL) as FilterKey[]) {
     const rows = db
       .prepare(
-        `SELECT ${DIM_SQL[dim]} AS g, r.party_id AS party, COUNT(*) AS n,
-                SUM(r.econ) AS e, SUM(r.econ*r.econ) AS e2, SUM(r.social) AS s, SUM(r.social*r.social) AS s2
+        `SELECT ${DIM_SQL[dim]} AS g, r.party_id AS party, ${SUM_COLS}
          FROM ratings r JOIN submissions s ON s.id = r.submission_id
          WHERE ${DIM_SQL[dim]} IS NOT NULL
          GROUP BY g, r.party_id`
       )
-      .all() as (Sums & { g: string; party: string })[];
+      .all() as Row[];
 
-    for (const a of rows) {
-      const total = totals.get(a.party);
+    for (const row of rows) {
+      const party = row.party as string;
+      const total = totals.get(party);
       if (!total) continue;
-      // "Rest" = alle anderen Bewertungen dieser Partei (inkl. "keine Angabe")
-      const b: Sums = { n: total.n - a.n, e: total.e - a.e, e2: total.e2 - a.e2, s: total.s - a.s, s2: total.s2 - a.s2 };
-      if (a.n < INSIGHT_MIN_N || b.n < INSIGHT_MIN_N) continue;
-
-      const econ = axisDiff(a, b, "e");
-      const social = axisDiff(a, b, "s");
-      tests += 2;
-      candidates.push({
-        dim,
-        value: a.g,
-        party: a.party,
-        nGroup: a.n,
-        nRest: b.n,
-        own: dim === "last_vote" && a.g === a.party,
-        econ: econ ?? undefined,
-        social: social ?? undefined,
-        score: 0,
-      });
+      const group = toSums(row);
+      const diffs: AxisDiff[] = [];
+      for (const axis of ALL_AXES) {
+        const a = group[axis];
+        // "Rest" = alle anderen Bewertungen dieser Partei (inkl. "keine Angabe")
+        const b = { n: total[axis].n - a.n, s: total[axis].s - a.s, s2: total[axis].s2 - a.s2 };
+        const d = axisDiff(axis, a, b);
+        if (d) {
+          tests++;
+          diffs.push(d);
+        }
+      }
+      if (diffs.length) candidates.push({ dim, value: String(row.g), party, diffs });
     }
   }
 
   // Bonferroni: Jeder einzelne Vergleich muss p < alpha / Anzahl Vergleiche erreichen
   const threshold = INSIGHT_ALPHA / Math.max(1, tests);
-  const keep = (d?: AxisDiff) => d && Math.abs(d.diff) >= INSIGHT_MIN_DIFF && pTwoSided(d.z) < threshold;
-
-  const significant: Candidate[] = [];
-  for (const c of candidates) {
-    const econ = keep(c.econ) ? c.econ : undefined;
-    const social = keep(c.social) ? c.social : undefined;
-    if (!econ && !social) continue;
-    significant.push({ ...c, econ, social, score: Math.max(Math.abs(econ?.diff ?? 0), Math.abs(social?.diff ?? 0)) });
-  }
-  significant.sort((x, y) => y.score - x.score);
+  const significant = candidates
+    .map((c) => {
+      const axes = c.diffs
+        .filter((d) => Math.abs(d.diff) >= INSIGHT_MIN_DIFF && pTwoSided(d.z) < threshold)
+        .sort((x, y) => Math.abs(y.diff) - Math.abs(x.diff));
+      return { ...c, axes, score: axes.length ? Math.abs(axes[0].diff) : 0 };
+    })
+    .filter((c) => c.axes.length > 0)
+    .sort((x, y) => y.score - x.score);
 
   // Vielfalt: max. 2 pro Gruppe und pro Partei, 6 pro Merkmal, 3 zur "eigenen Partei"
   const count = new Map<string, number>();
   const bump = (k: string) => count.set(k, (count.get(k) ?? 0) + 1);
   const full = (k: string, max: number) => (count.get(k) ?? 0) >= max;
-  const insights: Insight[] = [];
-  for (const c of significant) {
-    const keys: [string, number][] = [
-      [`g:${c.dim}:${c.value}`, 2],
-      [`p:${c.party}`, 2],
-      [`d:${c.dim}`, 6],
-    ];
-    if (c.own) keys.push(["own", 3]);
-    if (keys.some(([k, max]) => full(k, max))) continue;
-    keys.forEach(([k]) => bump(k));
-    insights.push({
-      dim: c.dim,
-      value: c.value,
-      party: c.party,
-      nGroup: c.nGroup,
-      nRest: c.nRest,
-      own: c.own,
-      econ: c.econ,
-      social: c.social,
-    });
-    if (insights.length >= MAX_INSIGHTS) break;
-  }
+  const taken = new Set<string>();
+  const picked: (typeof significant)[number][] = [];
+
+  const pick = (list: typeof significant, limit: number) => {
+    for (const c of list) {
+      if (picked.length >= MAX_INSIGHTS || limit <= 0) return;
+      const id = `${c.dim}:${c.value}:${c.party}`;
+      if (taken.has(id)) continue;
+      const keys: [string, number][] = [
+        [`g:${c.dim}:${c.value}`, 2],
+        [`p:${c.party}`, 2],
+        [`d:${c.dim}`, 6],
+      ];
+      if (c.dim === "last_vote" && c.value === c.party) keys.push(["own", 3]);
+      if (keys.some(([k, max]) => full(k, max))) continue;
+      keys.forEach(([k]) => bump(k));
+      taken.add(id);
+      picked.push(c);
+      limit--;
+    }
+  };
+  // Zusatzthemen haben weniger Antworten und meist kleinere Effekte → bis zu 3 Plätze reservieren
+  pick(
+    significant.filter((c) => c.axes.some((d) => !(CORE_AXES as readonly string[]).includes(d.axis))),
+    EXTRA_SLOTS
+  );
+  pick(significant, MAX_INSIGHTS);
+  picked.sort((x, y) => y.score - x.score);
+
+  const insights: Insight[] = picked.map((c) => ({
+    dim: c.dim,
+    value: c.value,
+    party: c.party,
+    own: c.dim === "last_vote" && c.value === c.party,
+    // Höchstens 2 Achsen pro Satz, sonst wird er unlesbar – Zusatzthema bleibt drin, wenn es auffällig ist
+    axes: pickAxes(c.axes),
+  }));
 
   return { insights, tests, minN: INSIGHT_MIN_N, minDiff: INSIGHT_MIN_DIFF, alpha: INSIGHT_ALPHA };
 }

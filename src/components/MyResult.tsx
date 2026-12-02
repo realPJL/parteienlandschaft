@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { partyById } from "@/config/parties";
+import { AXES } from "@/config/axes";
 import { compare, describe, verdict, MIN_COMPARE_N } from "@/lib/compare";
 import type { Mine, ResultsResponse } from "@/lib/filters";
 
@@ -25,7 +26,8 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
 
   const worst = c.diffs[0];
   const best = c.diffs[c.diffs.length - 1];
-  const bias = describe(c.meanDx, c.meanDy, 1.5);
+  const bias = describe(c.meanD, 1.5);
+  const hasExtra = c.axesUsed.some((a) => a !== "econ" && a !== "social");
   const closest = c.closestToSelf ? partyById(c.closestToSelf.party) : null;
 
   async function share() {
@@ -47,7 +49,12 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
     <div className="card">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-lg font-semibold">Dein Ergebnis</h2>
+          <h2 className="flex flex-wrap items-center gap-2 text-lg font-semibold">
+            Dein Ergebnis
+            {hasExtra && (
+              <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-fg">verschärft</span>
+            )}
+          </h2>
           <p className="mt-1 text-sm text-muted">{verdict(c.match)}</p>
         </div>
         <div className="text-right">
@@ -59,7 +66,7 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
       <ul className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
         <Fact color={partyById(worst.party)?.color} title="Größte Abweichung">
           <b>{worst.short}</b>: Du liegst {f1(worst.dist)} Punkte vom Durchschnitt entfernt
-          {describe(worst.dx, worst.dy) && <> und siehst sie {describe(worst.dx, worst.dy)}</>}.
+          {describe(worst.d) && <> und siehst sie {describe(worst.d)}</>}.
         </Fact>
         {c.diffs.length > 1 && (
           <Fact color={partyById(best.party)?.color} title="Volltreffer">
@@ -88,7 +95,8 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
         {shared === "copied" && <span className="text-sm text-muted">In die Zwischenablage kopiert!</span>}
         {shared === "error" && <span className="text-sm text-red-600">Teilen hat nicht geklappt.</span>}
         <span className="text-xs text-muted">
-          Verglichen über {c.diffs.length} {c.diffs.length === 1 ? "Partei" : "Parteien"}, ohne Filter.
+          Verglichen über {c.diffs.length} {c.diffs.length === 1 ? "Partei" : "Parteien"} und {c.axesUsed.length}{" "}
+          Themen ({c.axesUsed.map((a) => AXES[a].label).join(", ")}), ohne Filter.
         </span>
       </div>
     </div>

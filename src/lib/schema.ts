@@ -24,3 +24,15 @@ export const submissionSchema = z.object({
 });
 
 export type Submission = z.infer<typeof submissionSchema>;
+
+/** Ergänzung einer eigenen Abgabe um die optionalen Zusatzachsen */
+const optCoord = coord.nullable().optional();
+export const extendSchema = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+  ratings: z
+    .array(z.object({ party: z.enum(PARTY_IDS), climate: optCoord, europe: optCoord, migration: optCoord }))
+    .max(PARTY_IDS.length)
+    .refine((r) => new Set(r.map((x) => x.party)).size === r.length, "Doppelte Partei"),
+  self: z.object({ climate: optCoord, europe: optCoord, migration: optCoord }).nullable().optional(),
+});
+export type Extension = z.infer<typeof extendSchema>;

@@ -1,5 +1,6 @@
 // Sprachliche Bezeichnungen für Gruppen und Richtungen (client- und serverseitig nutzbar)
 import { partyById } from "@/config/parties";
+import { AXES, type AxisKey } from "@/config/axes";
 import { AGE_GROUPS, AREAS, GENDERS, INTEREST, QUADRANTS, STATES, VOTES, type Option } from "@/config/profile";
 import type { FilterKey, Filters } from "./filters";
 
@@ -79,18 +80,18 @@ export function filtersLabel(f: Filters): string {
     .join(" · ");
 }
 
-const SIDE = { econ: ["links", "rechts"], social: ["progressiv", "konservativ"] } as const;
-const COMPARATIVE = { econ: ["weiter links", "weiter rechts"], social: ["progressiver", "konservativer"] } as const;
-
 /**
- * Richtung, in der eine Gruppe eine Partei im Vergleich sieht.
- * Liegen beide Werte auf derselben Seite und die Gruppe näher an der Mitte → "weniger rechts" statt "weiter links".
+ * Richtung, in der eine Gruppe eine Partei im Vergleich sieht, inkl. Themen-Präfix
+ * ("beim Klima wirtschaftsorientierter"). Liegen beide Werte auf derselben Seite und die
+ * Gruppe näher an der Mitte → "weniger rechts" statt "weiter links".
  */
-export function directionWord(axis: "econ" | "social", group: number, rest: number): string {
+export function directionWord(axis: AxisKey, group: number, rest: number): string {
+  const { side, comparative, phrase } = AXES[axis];
   const diff = group - rest;
   const sameSide = Math.sign(group) === Math.sign(rest) && rest !== 0;
-  if (sameSide && Math.abs(group) < Math.abs(rest)) return `weniger ${SIDE[axis][rest < 0 ? 0 : 1]}`;
-  return COMPARATIVE[axis][diff < 0 ? 0 : 1];
+  const word =
+    sameSide && Math.abs(group) < Math.abs(rest) ? `weniger ${side[rest < 0 ? 0 : 1]}` : comparative[diff < 0 ? 0 : 1];
+  return phrase ? `${phrase} ${word}` : word;
 }
 
 export const fmt1 = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });

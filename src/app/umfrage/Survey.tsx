@@ -5,25 +5,53 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Slider from "@/components/Slider";
 import Compass from "@/components/Compass";
-import { AXES } from "@/config/axes";
-import { PARTIES, partyById } from "@/config/parties";
-import { MINE_KEY } from "@/lib/filters";
-import { AGE_GROUPS, AREAS, GENDERS, INTEREST, STATES, VOTES, type Option } from "@/config/profile";
+import { AXES, EXTRA_AXES, type ExtraAxis } from "@/config/axes";
+import { PARTIES, partyById, type Party } from "@/config/parties";
+import { MINE_KEY, type Mine } from "@/lib/filters";
+import {
+  AGE_GROUPS,
+  AREAS,
+  GENDERS,
+  INTEREST,
+  STATES,
+  VOTES,
+  type Option,
+} from "@/config/profile";
 
 type Pos = { econ: number; social: number };
 /** Entwurf: Achsen sind null, solange der Regler nicht bewegt wurde */
 type Draft = { econ: number | null; social: number | null };
 const EMPTY: Draft = { econ: null, social: null };
 const isComplete = (d: Draft): d is Pos => d.econ !== null && d.social !== null;
-type Profile = {
-  age_group: string;
-  state: string;
-  area: string;
-  gender: string;
-  last_vote: string;
-  interest: string;
+
+type ExtraDraft = Record<ExtraAxis, number | null>;
+const EMPTY_EXTRA: ExtraDraft = {
+  climate: null,
+  europe: null,
+  migration: null,
+};
+const anySet = (d: ExtraDraft) => EXTRA_AXES.some((a) => d[a] !== null);
+
+type Profile = Record<
+  "age_group" | "state" | "area" | "gender" | "last_vote" | "interest",
+  string
+>;
+const EMPTY_PROFILE: Profile = {
+  age_group: "",
+  state: "",
+  area: "",
+  gender: "",
+  last_vote: "",
+  interest: "",
 };
 
+/**
+ * Ablauf:
+ *  1. Grundrunde: alle Parteien auf Wirtschaft/Gesellschaft → eigene Position → Angaben zur Person → Absenden
+ *  2. Auswahl: Ergebnisse ansehen oder "Ergebnis verschärfen"
+ *  3. Zusatzrunde: Klima/Europa/Migration für die eingeordneten Parteien → eigene Position → Ergänzung absenden
+ */
+type Stage = "party" | "self" | "profile" | "choice" | "xparty" | "xself";
 
 function shuffle<T>(a: T[]): T[] {
   const r = [...a];
@@ -34,16 +62,36 @@ function shuffle<T>(a: T[]): T[] {
   return r;
 }
 
+function saveMine(mine: Mine) {
+  try {
+    localStorage.setItem(MINE_KEY, JSON.stringify(mine));
+  } catch {}
+}
+
 export default function Survey() {
   const router = useRouter();
   const [order, setOrder] = useState<string[] | null>(null);
-  const [step, setStep] = useState(0);
+  const [stage, setStage] = useState<Stage>("party");
+  const [idx, setIdx] = useState(0);
+
+  // Grundrunde
   const [ratings, setRatings] = useState<Record<string, Pos | null>>({});
   const [current, setCurrent] = useState<Draft>(EMPTY);
   const [self, setSelf] = useState<Draft>(EMPTY);
   const [selfSkip, setSelfSkip] = useState(false);
-  const [profile, setProfile] = useState<Profile>({ age_group: "", state: "", area: "", gender: "", last_vote: "", interest: "" });
+  const [profile, setProfile] = useState<Profile>(EMPTY_PROFILE);
   const [honeypot, setHoneypot] = useState("");
+
+  // Zusatzrunde
+  const [token, setToken] = useState<string | null>(null);
+  const [mine, setMine] = useState<Mine | null>(null);
+  const [xratings, setXratings] = useState<Record<string, ExtraDraft | null>>(
+    {},
+  );
+  const [xcurrent, setXcurrent] = useState<ExtraDraft>(EMPTY_EXTRA);
+  const [xself, setXself] = useState<ExtraDraft>(EMPTY_EXTRA);
+  const [xselfSkip, setXselfSkip] = useState(false);
+
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [already, setAlready] = useState(false);
@@ -56,33 +104,56 @@ export default function Survey() {
     } catch {}
   }, []);
 
-  const partyCount = PARTIES.length;
-  const selfStep = partyCount;
-  const profileStep = partyCount + 1;
-  const totalSteps = partyCount + 2;
-  const party = order && step < partyCount ? partyById(order[step])! : null;
+  const ratedIds = useMemo(
+    () => (order ?? []).filter((id) => ratings[id]),
+    [order, ratings],
+  );
+  const party = order && stage === "party" ? partyById(order[idx]) : null;
+  const xparty = stage === "xparty" ? partyById(ratedIds[idx]) : null;
 
   // Beim Wechsel zu einer Partei: vorherige Eingabe wiederherstellen
   useEffect(() => {
     if (party) setCurrent(ratings[party.id] ?? EMPTY);
+    if (xparty) setXcurrent(xratings[xparty.id] ?? EMPTY_EXTRA);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, order]);
+  }, [stage, idx, order]);
 
-  const rated = useMemo(() => Object.values(ratings).filter(Boolean).length, [ratings]);
+  const go = (s: Stage, i = 0) => {
+    setStage(s);
+    setIdx(i);
+    setError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   function answerParty(value: Pos | null) {
-    if (!party) return;
+    if (!party || !order) return;
     setRatings((r) => ({ ...r, [party.id]: value }));
-    setStep((s) => s + 1);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (idx + 1 < order.length) go("party", idx + 1);
+    else go("self");
   }
 
-  async function submit() {
+  function answerExtra(value: ExtraDraft | null) {
+    if (!xparty) return;
+    setXratings((r) => ({ ...r, [xparty.id]: value }));
+    if (idx + 1 < ratedIds.length) go("xparty", idx + 1);
+    else go("xself");
+  }
+
+  async function post(url: string, body: unknown) {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error ?? "Absenden fehlgeschlagen.");
+    return data;
+  }
+
+  async function submitBase() {
     setSending(true);
     setError(null);
-    const list = Object.entries(ratings)
-      .filter(([, v]) => v)
-      .map(([party, v]) => ({ party, econ: v!.econ, social: v!.social }));
+    const list = ratedIds.map((party) => ({ party, ...ratings[party]! }));
     const payload = {
       ratings: list,
       self: selfSkip || !isComplete(self) ? null : self,
@@ -97,16 +168,38 @@ export default function Survey() {
       website: honeypot,
     };
     try {
-      const res = await fetch("/api/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+      const data = await post("/api/submit", payload);
+      const m: Mine = { ratings: list, self: payload.self, at: Date.now() };
+      saveMine(m);
+      setMine(m);
+      setToken(data.token ?? null);
+      go("choice");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Absenden fehlgeschlagen.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  /** Schickt die Zusatzrunde ab – auch wenn sie vorzeitig beendet wird */
+  async function submitExtra(includeSelf: boolean) {
+    if (!token || !mine) return router.push("/ergebnisse?mine=1");
+    setSending(true);
+    setError(null);
+    const list = Object.entries(xratings)
+      .filter(([, v]) => v && anySet(v))
+      .map(([party, v]) => ({ party, ...v! }));
+    const selfExtra = includeSelf && !xselfSkip && anySet(xself) ? xself : null;
+    try {
+      await post("/api/extend", { token, ratings: list, self: selfExtra });
+      saveMine({
+        ...mine,
+        ratings: mine.ratings.map((r) => ({
+          ...r,
+          ...(xratings[r.party] ?? {}),
+        })),
+        self: mine.self ? { ...mine.self, ...(selfExtra ?? {}) } : null,
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error ?? "Absenden fehlgeschlagen.");
-      try {
-        localStorage.setItem(MINE_KEY, JSON.stringify({ ratings: list, self: payload.self, at: Date.now() }));
-      } catch {}
       router.push("/ergebnisse?mine=1");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Absenden fehlgeschlagen.");
@@ -116,53 +209,67 @@ export default function Survey() {
 
   if (!order) return <div className="py-20 text-center text-muted">Lade…</div>;
 
+  // Fortschritt
+  const extraPhase = stage === "xparty" || stage === "xself";
+  const progress = extraPhase
+    ? {
+        label:
+          stage === "xparty"
+            ? `Zusatzfragen: Partei ${idx + 1} von ${ratedIds.length}`
+            : "Zusatzfragen: Und du?",
+        value:
+          (stage === "xparty" ? idx : ratedIds.length) / (ratedIds.length + 1),
+      }
+    : stage === "party"
+      ? {
+          label: `Partei ${idx + 1} von ${order.length}`,
+          value: idx / (order.length + 2),
+        }
+      : stage === "self"
+        ? { label: "Und du?", value: order.length / (order.length + 2) }
+        : stage === "profile"
+          ? {
+              label: "Über dich",
+              value: (order.length + 1) / (order.length + 2),
+            }
+          : { label: "Geschafft!", value: 1 };
+
   return (
     <div className="mx-auto max-w-2xl py-6">
-      {already && step === 0 && (
+      {already && stage === "party" && idx === 0 && (
         <p className="mb-4 rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">
-          Du hast schon mal mitgemacht – gerne nochmal, aber bitte nicht spammen 🙂
+          Du hast schon mal mitgemacht – gerne nochmal, aber bitte nicht spammen
+          🙂
         </p>
       )}
 
-      {/* Fortschritt */}
       <div className="mb-6">
         <div className="mb-2 flex justify-between text-xs text-muted">
-          <span>
-            {step < partyCount ? `Partei ${step + 1} von ${partyCount}` : step === selfStep ? "Und du?" : "Über dich"}
-          </span>
-          <span>{rated} eingeordnet</span>
+          <span>{progress.label}</span>
+          <span>{ratedIds.length} eingeordnet</span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-grid">
-          <div className="h-full bg-accent transition-all" style={{ width: `${(step / totalSteps) * 100}%` }} />
+          <div
+            className="h-full bg-accent transition-all"
+            style={{ width: `${progress.value * 100}%` }}
+          />
         </div>
       </div>
 
+      {/* ---------- Grundrunde: Partei ---------- */}
       {party && (
         <div className="card" key={party.id}>
-          <div className="flex items-center gap-3">
-            <span className="h-4 w-4 rounded-full" style={{ background: party.color }} />
-            <h2 className="text-2xl font-bold">{party.short}</h2>
-          </div>
-          <p className="mt-1 text-sm text-muted">{party.name}</p>
-
+          <PartyHeader party={party} />
           <div className="mt-6 grid gap-6 sm:grid-cols-[1fr_180px] sm:items-center">
             <div className="space-y-6">
-              <Slider
-                label={AXES.econ.question}
-                min={AXES.econ.min}
-                max={AXES.econ.max}
-                minHint={AXES.econ.minHint}
-                maxHint={AXES.econ.maxHint}
+              <AxisSlider
+                axis="econ"
                 value={current.econ}
                 onChange={(econ) => setCurrent((c) => ({ ...c, econ }))}
                 color={party.color}
               />
-              <Slider
-                label={AXES.social.question}
-                min={AXES.social.min}
-                max={AXES.social.max}
-                minHint={AXES.social.minHint}
-                maxHint={AXES.social.maxHint}
+              <AxisSlider
+                axis="social"
                 value={current.social}
                 onChange={(social) => setCurrent((c) => ({ ...c, social }))}
                 color={party.color}
@@ -172,25 +279,42 @@ export default function Survey() {
               <Compass
                 compact
                 size={180}
-                markers={isComplete(current) ? [{ id: party.id, label: party.short, color: party.color, ...current }] : []}
+                markers={
+                  isComplete(current)
+                    ? [
+                        {
+                          id: party.id,
+                          label: party.short,
+                          color: party.color,
+                          ...current,
+                        },
+                      ]
+                    : []
+                }
               />
             </div>
           </div>
-
           {!isComplete(current) && (
-            <p className="mt-6 text-sm text-muted">Tipp beide Regler an – oder wähle „Kenne ich nicht“.</p>
+            <p className="mt-6 text-sm text-muted">
+              Tipp beide Regler an – oder wähle „Kenne ich nicht“.
+            </p>
           )}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-            <button className="btn-ghost" onClick={() => setStep((s) => s - 1)} disabled={step === 0}>
+            <button
+              className="btn-ghost"
+              onClick={() => go("party", idx - 1)}
+              disabled={idx === 0}
+            >
               Zurück
             </button>
             <div className="flex gap-3">
-              <button className="btn-ghost" onClick={() => answerParty(null)}>Kenne ich nicht</button>
+              <button className="btn-ghost" onClick={() => answerParty(null)}>
+                Kenne ich nicht
+              </button>
               <button
                 className="btn-primary"
                 onClick={() => isComplete(current) && answerParty(current)}
                 disabled={!isComplete(current)}
-                title={isComplete(current) ? undefined : "Bitte beide Regler setzen"}
               >
                 Weiter
               </button>
@@ -199,23 +323,26 @@ export default function Survey() {
         </div>
       )}
 
-      {step === selfStep && (
+      {/* ---------- Grundrunde: eigene Position ---------- */}
+      {stage === "self" && (
         <div className="card">
           <h2 className="text-2xl font-bold">Und wo stehst du selbst?</h2>
-          <p className="mt-1 text-sm text-muted">Damit man später filtern kann, wie z.B. Linke die Parteien sehen.</p>
-          <div className={`mt-6 grid gap-6 sm:grid-cols-[1fr_180px] sm:items-center ${selfSkip ? "pointer-events-none opacity-40" : ""}`}>
+          <p className="mt-1 text-sm text-muted">
+            Damit man später filtern kann, wie z.B. Linke die Parteien sehen.
+          </p>
+          <div
+            className={`mt-6 grid gap-6 sm:grid-cols-[1fr_180px] sm:items-center ${selfSkip ? "pointer-events-none opacity-40" : ""}`}
+          >
             <div className="space-y-6">
-              <Slider
-                label={AXES.econ.question}
-                min={AXES.econ.min}
-                max={AXES.econ.max}
+              <AxisSlider
+                axis="econ"
+                hints={false}
                 value={self.econ}
                 onChange={(econ) => setSelf((c) => ({ ...c, econ }))}
               />
-              <Slider
-                label={AXES.social.question}
-                min={AXES.social.min}
-                max={AXES.social.max}
+              <AxisSlider
+                axis="social"
+                hints={false}
                 value={self.social}
                 onChange={(social) => setSelf((c) => ({ ...c, social }))}
               />
@@ -224,21 +351,33 @@ export default function Survey() {
               <Compass
                 compact
                 size={180}
-                markers={isComplete(self) ? [{ id: "self", label: "Du", color: "var(--accent)", ...self }] : []}
+                markers={
+                  isComplete(self)
+                    ? [
+                        {
+                          id: "self",
+                          label: "Du",
+                          color: "var(--accent)",
+                          ...self,
+                        },
+                      ]
+                    : []
+                }
               />
             </div>
           </div>
-          <label className="mt-6 flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={selfSkip} onChange={(e) => setSelfSkip(e.target.checked)} />
-            Möchte ich nicht angeben
-          </label>
+          <SkipBox checked={selfSkip} onChange={setSelfSkip} />
           <div className="mt-8 flex justify-between">
-            <button className="btn-ghost" onClick={() => setStep((s) => s - 1)}>Zurück</button>
+            <button
+              className="btn-ghost"
+              onClick={() => go("party", order.length - 1)}
+            >
+              Zurück
+            </button>
             <button
               className="btn-primary"
-              onClick={() => setStep(profileStep)}
+              onClick={() => go("profile")}
               disabled={!selfSkip && !isComplete(self)}
-              title={selfSkip || isComplete(self) ? undefined : "Beide Regler setzen oder „Möchte ich nicht angeben“ wählen"}
             >
               Weiter
             </button>
@@ -246,15 +385,38 @@ export default function Survey() {
         </div>
       )}
 
-      {step === profileStep && (
+      {/* ---------- Grundrunde: Angaben zur Person + Absenden ---------- */}
+      {stage === "profile" && (
         <div className="card">
           <h2 className="text-2xl font-bold">Ein bisschen über dich</h2>
-          <p className="mt-1 text-sm text-muted">Alles freiwillig. Wird nur zum Filtern der Ergebnisse genutzt.</p>
+          <p className="mt-1 text-sm text-muted">
+            Alles freiwillig. Wird nur zum Filtern der Ergebnisse genutzt.
+          </p>
           <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <Field label="Alter" options={AGE_GROUPS} value={profile.age_group} onChange={(v) => setProfile({ ...profile, age_group: v })} />
-            <Field label="Bundesland" options={STATES} value={profile.state} onChange={(v) => setProfile({ ...profile, state: v })} />
-            <Field label="Wohnort" options={AREAS} value={profile.area} onChange={(v) => setProfile({ ...profile, area: v })} />
-            <Field label="Geschlecht" options={GENDERS} value={profile.gender} onChange={(v) => setProfile({ ...profile, gender: v })} />
+            <Field
+              label="Alter"
+              options={AGE_GROUPS}
+              value={profile.age_group}
+              onChange={(v) => setProfile({ ...profile, age_group: v })}
+            />
+            <Field
+              label="Bundesland"
+              options={STATES}
+              value={profile.state}
+              onChange={(v) => setProfile({ ...profile, state: v })}
+            />
+            <Field
+              label="Wohnort"
+              options={AREAS}
+              value={profile.area}
+              onChange={(v) => setProfile({ ...profile, area: v })}
+            />
+            <Field
+              label="Geschlecht"
+              options={GENDERS}
+              value={profile.gender}
+              onChange={(v) => setProfile({ ...profile, gender: v })}
+            />
             <Field
               label="Zuletzt gewählt (Bundestag)"
               options={VOTES}
@@ -279,21 +441,154 @@ export default function Survey() {
             className="absolute -left-[9999px] h-0 w-0 opacity-0"
             aria-hidden
           />
-          {rated === 0 && (
-            <p className="mt-6 text-sm text-red-600">Du hast noch keine Partei eingeordnet – geh zurück und ordne mindestens eine ein.</p>
+          {ratedIds.length === 0 && (
+            <p className="mt-6 text-sm text-red-600">
+              Du hast noch keine Partei eingeordnet – geh zurück und ordne
+              mindestens eine ein.
+            </p>
           )}
           {error && <p className="mt-6 text-sm text-red-600">{error}</p>}
-          <p className="mt-6 text-xs text-muted">
-            Mit dem Absenden willigst du ein, dass deine Antworten anonym gespeichert und als Statistik angezeigt
-            werden. Details in der{" "}
-            <Link href="/datenschutz" target="_blank" className="underline">
-              Datenschutzerklärung
-            </Link>
-            .
-          </p>
+          <Consent />
           <div className="mt-4 flex justify-between">
-            <button className="btn-ghost" onClick={() => setStep((s) => s - 1)}>Zurück</button>
-            <button className="btn-primary" onClick={submit} disabled={sending || rated === 0}>
+            <button className="btn-ghost" onClick={() => go("self")}>
+              Zurück
+            </button>
+            <button
+              className="btn-primary"
+              onClick={submitBase}
+              disabled={sending || ratedIds.length === 0}
+            >
+              {sending ? "Sende…" : "Abschicken"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Auswahl ---------- */}
+      {stage === "choice" && (
+        <div className="card">
+          <p className="text-sm font-semibold text-accent">
+            ✓ Gespeichert – danke fürs Mitmachen!
+          </p>
+          <h2 className="mt-2 text-2xl font-bold">Wie geht&apos;s weiter?</h2>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2">
+            <button
+              onClick={() => router.push("/ergebnisse?mine=1")}
+              className="rounded-2xl border border-border p-5 text-left transition hover:border-accent"
+            >
+              <div className="text-lg font-semibold">Ergebnisse ansehen</div>
+              <p className="mt-1 text-sm text-muted">
+                Sieh dir an, wie alle anderen die Parteien einordnen – und wie
+                nah du an der Crowd liegst.
+              </p>
+            </button>
+            <button
+              onClick={() =>
+                token ? go("xparty") : router.push("/ergebnisse?mine=1")
+              }
+              className="rounded-2xl border-2 border-accent p-5 text-left transition hover:bg-surface"
+            >
+              <div className="text-lg font-semibold">
+                Ergebnis verschärfen →
+              </div>
+              <p className="mt-1 text-sm text-muted">
+                Ordne die {ratedIds.length}{" "}
+                {ratedIds.length === 1 ? "Partei" : "Parteien"}, die du kennst,
+                noch bei <b>Klima</b>, <b>Europa</b> und <b>Migration</b> ein.
+                Dauert ca.{" "}
+                {Math.max(1, Math.round((ratedIds.length * 12) / 60))}{" "}
+                {Math.round((ratedIds.length * 12) / 60) > 1
+                  ? "Minuten"
+                  : "Minute"}{" "}
+                und macht dein persönliches Ergebnis genauer.
+              </p>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ---------- Zusatzrunde: Partei ---------- */}
+      {xparty && (
+        <div className="card" key={`x-${xparty.id}`}>
+          <PartyHeader party={xparty} />
+          <div className="mt-6 space-y-6">
+            {EXTRA_AXES.map((a) => (
+              <AxisSlider
+                key={a}
+                axis={a}
+                value={xcurrent[a]}
+                onChange={(v) => setXcurrent((c) => ({ ...c, [a]: v }))}
+                color={xparty.color}
+              />
+            ))}
+          </div>
+          <p className="mt-6 text-sm text-muted">
+            {anySet(xcurrent)
+              ? "Nicht gesetzte Themen zählen als „weiß ich nicht“."
+              : "Tipp die Regler an, bei denen du eine Meinung hast."}
+          </p>
+          {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+            <button
+              className="btn-ghost"
+              onClick={() => (idx === 0 ? go("choice") : go("xparty", idx - 1))}
+            >
+              Zurück
+            </button>
+            <div className="flex gap-3">
+              <button className="btn-ghost" onClick={() => answerExtra(null)}>
+                Überspringen
+              </button>
+              <button
+                className="btn-primary"
+                onClick={() => answerExtra(xcurrent)}
+                disabled={!anySet(xcurrent)}
+              >
+                Weiter
+              </button>
+            </div>
+          </div>
+          <FinishEarly sending={sending} onClick={() => submitExtra(false)} />
+        </div>
+      )}
+
+      {/* ---------- Zusatzrunde: eigene Position + Absenden ---------- */}
+      {stage === "xself" && (
+        <div className="card">
+          <h2 className="text-2xl font-bold">
+            Und wo stehst du bei diesen Themen?
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            Freiwillig – macht den Vergleich „Wer steht dir am nächsten?“
+            genauer.
+          </p>
+          <div
+            className={`mt-6 space-y-6 ${xselfSkip ? "pointer-events-none opacity-40" : ""}`}
+          >
+            {EXTRA_AXES.map((a) => (
+              <AxisSlider
+                key={a}
+                axis={a}
+                hints={false}
+                value={xself[a]}
+                onChange={(v) => setXself((c) => ({ ...c, [a]: v }))}
+              />
+            ))}
+          </div>
+          <SkipBox checked={xselfSkip} onChange={setXselfSkip} />
+          {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+          <div className="mt-8 flex justify-between">
+            <button
+              className="btn-ghost"
+              onClick={() => go("xparty", Math.max(0, ratedIds.length - 1))}
+            >
+              Zurück
+            </button>
+            <button
+              className="btn-primary"
+              onClick={() => submitExtra(true)}
+              disabled={sending || (!xselfSkip && !anySet(xself))}
+            >
               {sending ? "Sende…" : "Abschicken & Ergebnisse sehen"}
             </button>
           </div>
@@ -303,14 +598,126 @@ export default function Survey() {
   );
 }
 
-function Field({ label, options, value, onChange }: { label: string; options: Option[]; value: string; onChange: (v: string) => void }) {
+function PartyHeader({ party }: { party: Party }) {
+  return (
+    <>
+      <div className="flex items-center gap-3">
+        <span
+          className="h-4 w-4 rounded-full"
+          style={{ background: party.color }}
+        />
+        <h2 className="text-2xl font-bold">{party.short}</h2>
+      </div>
+      <p className="mt-1 text-sm text-muted">{party.name}</p>
+    </>
+  );
+}
+
+function AxisSlider({
+  axis,
+  value,
+  onChange,
+  color,
+  hints = true,
+}: {
+  axis: keyof typeof AXES;
+  value: number | null;
+  onChange: (v: number) => void;
+  color?: string;
+  hints?: boolean;
+}) {
+  const a = AXES[axis];
+  return (
+    <Slider
+      label={a.question}
+      min={a.min}
+      max={a.max}
+      minHint={hints ? a.minHint : undefined}
+      maxHint={hints ? a.maxHint : undefined}
+      value={value}
+      onChange={onChange}
+      color={color}
+    />
+  );
+}
+
+function SkipBox({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="mt-6 flex items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      Möchte ich nicht angeben
+    </label>
+  );
+}
+
+function FinishEarly({
+  sending,
+  onClick,
+}: {
+  sending: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <p className="mt-6 border-t border-border pt-4 text-center text-sm text-muted">
+      Keine Lust mehr?{" "}
+      <button
+        className="text-accent hover:underline disabled:opacity-40"
+        onClick={onClick}
+        disabled={sending}
+      >
+        Bisherige Antworten senden & Ergebnisse ansehen
+      </button>
+    </p>
+  );
+}
+
+function Consent() {
+  return (
+    <p className="mt-6 text-xs text-muted">
+      Mit dem Absenden willigst du ein, dass deine Antworten anonym gespeichert
+      und als Statistik angezeigt werden. Details in der{" "}
+      <Link href="/datenschutz" target="_blank" className="underline">
+        Datenschutzerklärung
+      </Link>
+      .
+    </p>
+  );
+}
+
+function Field({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: Option[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
   return (
     <label className="block text-sm">
       <span className="mb-1 block font-medium">{label}</span>
-      <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select
+        className="select"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
         <option value="">keine Angabe</option>
         {options.map((o) => (
-          <option key={o.value} value={o.value}>{o.label}</option>
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
         ))}
       </select>
     </label>

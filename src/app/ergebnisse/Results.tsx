@@ -9,6 +9,7 @@ import { PARTIES, partyById } from "@/config/parties";
 import { FILTER_KEYS, MINE_KEY, type Filters, type Mine, type ResultsResponse } from "@/lib/filters";
 import MyResult from "@/components/MyResult";
 import Insights from "@/components/Insights";
+import ExtraAxes from "@/components/ExtraAxes";
 
 
 const fmt = (v: number | null) => (v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(1));
@@ -224,6 +225,21 @@ export default function Results() {
           </p>
         </div>
       </div>
+
+      <ExtraAxes
+        data={data}
+        mine={mine}
+        showMine={showMine}
+        hidden={hidden}
+        highlight={hoverId}
+        onHover={setHover}
+        legend={
+          <>
+            ● Durchschnitt · Balken = Streuung (±1 Standardabweichung)
+            {showMine && mine ? " · ◇ deine Einordnung" : ""}. Filter und ausgeblendete Parteien gelten auch hier.
+          </>
+        }
+      />
 
       <Insights />
 

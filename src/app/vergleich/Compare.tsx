@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Compass, { type CompassMarker } from "@/components/Compass";
 import FilterBar from "@/components/FilterBar";
+import ExtraAxes from "@/components/ExtraAxes";
 import { PARTIES, partyById } from "@/config/parties";
 import { filtersFromParams, filtersToParams, type Filters, type PartyResult } from "@/lib/filters";
 import { filtersLabel, fmt1 } from "@/lib/labels";
@@ -186,6 +187,15 @@ export default function Compare() {
           </p>
         </div>
       </div>
+
+      <ExtraAxes
+        data={A.data}
+        compareTo={B.data}
+        highlight={focus}
+        onHover={setHover}
+        title="Weitere Themen im Vergleich"
+        legend={<>● = {labelA} · ○ = {labelB}. Die Linie zeigt den Unterschied.</>}
+      />
     </div>
   );
 }

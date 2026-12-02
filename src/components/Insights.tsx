@@ -8,12 +8,7 @@ import type { Insight, InsightsResponse } from "@/lib/filters";
 
 function Sentence({ i }: { i: Insight }) {
   const p = partyById(i.party)!;
-  const dirs = (["econ", "social"] as const)
-    .filter((ax) => i[ax])
-    .map((ax) => {
-      const d = i[ax]!;
-      return `${directionWord(ax, d.group, d.rest)} (${fmt1(Math.abs(d.diff))})`;
-    });
+  const dirs = i.axes.map((d) => `${directionWord(d.axis, d.group, d.rest)} (${fmt1(Math.abs(d.diff))})`);
   return (
     <>
       <b>{groupLabel(i.dim, i.value)}</b> sehen {i.own ? <b>ihre eigene Partei</b> : <b>{p.acc}</b>} {dirs.join(" und ")}{" "}
@@ -63,7 +58,8 @@ export default function Insights() {
                   <span className="flex-1">
                     <Sentence i={i} />
                     <span className="mt-1 block text-xs text-muted">
-                      {i.nGroup.toLocaleString("de-DE")} vs. {i.nRest.toLocaleString("de-DE")} Bewertungen ·{" "}
+                      {i.axes[0].nGroup.toLocaleString("de-DE")} vs. {i.axes[0].nRest.toLocaleString("de-DE")}{" "}
+                      Bewertungen ·{" "}
                       <span className="text-accent group-hover:underline">im Vergleich ansehen →</span>
                     </span>
                   </span>

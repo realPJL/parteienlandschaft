@@ -33,7 +33,10 @@ export default function Page() {
       <h2>Welche Daten werden gespeichert?</h2>
       <p>Wenn du die Umfrage abschickst, speichern wir:</p>
       <ul>
-        <li>deine Einordnung der Parteien und – falls angegeben – deine eigene politische Position,</li>
+        <li>
+          deine Einordnung der Parteien und – falls angegeben – deine eigene politische Position (inkl. der
+          optionalen Zusatzthemen),
+        </li>
         <li>
           deine freiwilligen Angaben (Altersgruppe, Bundesland, Wohnortgröße, Geschlecht, zuletzt gewählte Partei,
           Interesse an Politik),
@@ -42,6 +45,11 @@ export default function Page() {
         <li>
           einen kryptografischen Hash deiner IP-Adresse (mit geheimem Salt, die IP selbst wird nicht gespeichert).
           Er dient nur dazu, Mehrfachabgaben zu begrenzen, und wird nach einer Stunde automatisch gelöscht.
+        </li>
+        <li>
+          einen Hash eines zufälligen Einmal-Codes, mit dem du deine Abgabe direkt danach um die optionalen Fragen
+          zu Klima, Europa und Migration ergänzen kannst. Der Code selbst existiert nur in deinem geöffneten
+          Browser-Tab; der Hash wird nach der Ergänzung, spätestens nach einer Stunde, gelöscht.
         </li>
       </ul>
       <p>

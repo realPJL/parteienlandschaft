@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import { getDb, IP_HASH_TTL_MS, purgeIpHashes } from "@/lib/db";
 import { submissionSchema } from "@/lib/schema";
+import { hashToken, newToken } from "@/lib/token";
 
 export const dynamic = "force-dynamic";
 
@@ -46,12 +47,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Zu viele Abgaben – bitte später nochmal versuchen." }, { status: 429 });
   }
 
+  // Erlaubt, die Abgabe innerhalb einer Stunde einmalig um die Zusatzachsen zu ergänzen
+  const token = newToken();
   const insert = db.transaction(() => {
     const p = data.profile;
     const res = db
       .prepare(
-        `INSERT INTO submissions (created_at, self_econ, self_social, age_group, state, area, gender, last_vote, interest, ip_hash)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO submissions (created_at, self_econ, self_social, age_group, state, area, gender, last_vote, interest, ip_hash, extend_token_hash)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         now,
@@ -63,7 +66,8 @@ export async function POST(req: NextRequest) {
         p.gender ?? null,
         p.last_vote ?? null,
         p.interest ?? null,
-        hash
+        hash,
+        hashToken(token)
       );
     const id = Number(res.lastInsertRowid);
     const stmt = db.prepare("INSERT INTO ratings (submission_id, party_id, econ, social) VALUES (?, ?, ?, ?)");
@@ -72,5 +76,5 @@ export async function POST(req: NextRequest) {
   });
 
   const id = insert();
-  return NextResponse.json({ ok: true, id });
+  return NextResponse.json({ ok: true, id, token });
 }

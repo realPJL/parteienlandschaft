@@ -1,6 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
+import { EXTRA_AXES } from "@/config/axes";
 
 const DB_PATH = process.env.DB_PATH ?? path.join(process.cwd(), "data", "app.db");
 
@@ -37,7 +38,25 @@ function init(): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_ratings_party ON ratings(party_id);
     CREATE INDEX IF NOT EXISTS idx_sub_ip ON submissions(ip_hash, created_at);
   `);
+  migrate(db);
   return db;
+}
+
+/** Ergänzt fehlende Spalten in bestehenden Datenbanken (idempotent) */
+function migrate(db: Database.Database) {
+  const columns = (table: string) =>
+    new Set((db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name));
+  const add = (table: string, column: string, type: string) => {
+    if (!columns(table).has(column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  };
+  // Optionale Zusatzachsen (v2)
+  for (const axis of EXTRA_AXES) {
+    add("ratings", axis, "REAL");
+    add("submissions", `self_${axis}`, "REAL");
+  }
+  // Token, um die eigene Abgabe kurz danach um die Zusatzachsen zu ergänzen (nur als Hash gespeichert)
+  add("submissions", "extend_token_hash", "TEXT");
+  add("submissions", "extended_at", "INTEGER");
 }
 
 export function getDb(): Database.Database {
@@ -47,9 +66,14 @@ export function getDb(): Database.Database {
 
 export const IP_HASH_TTL_MS = 3600_000;
 
-/** IP-Hashes werden nur für das Rate-Limit gebraucht und nach einer Stunde gelöscht. */
+/** IP-Hashes (Rate-Limit) und Ergänzungs-Tokens werden nach einer Stunde gelöscht. */
 export function purgeIpHashes(now = Date.now()) {
-  getDb()
-    .prepare("UPDATE submissions SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at <= ?")
-    .run(now - IP_HASH_TTL_MS);
+  const db = getDb();
+  db.prepare("UPDATE submissions SET ip_hash = NULL WHERE ip_hash IS NOT NULL AND created_at <= ?").run(
+    now - IP_HASH_TTL_MS
+  );
+  // Ergänzungs-Token gilt ebenfalls nur eine Stunde
+  db.prepare(
+    "UPDATE submissions SET extend_token_hash = NULL WHERE extend_token_hash IS NOT NULL AND created_at <= ?"
+  ).run(now - IP_HASH_TTL_MS);
 }

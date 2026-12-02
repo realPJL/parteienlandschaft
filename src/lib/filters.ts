@@ -1,10 +1,16 @@
 // Von Client und Server genutzt – keine Server-Imports hier!
+import type { AxisKey, ExtraAxis } from "@/config/axes";
 
 export const MINE_KEY = "pl_mine";
 
 export const FILTER_KEYS = ["age_group", "state", "area", "gender", "last_vote", "interest", "quadrant"] as const;
 export type FilterKey = (typeof FILTER_KEYS)[number];
 export type Filters = Partial<Record<FilterKey, string>>;
+
+/** Mittelwert, Standardabweichung und Anzahl auf einer (eindimensionalen) Achse */
+export type AxisStat = { mean: number; sd: number; n: number };
+/** Zusatzachsen; null = (bei aktivem Filter) zu wenige Antworten oder keine */
+export type ExtraStats = Record<ExtraAxis, AxisStat | null>;
 
 export type PartyResult = {
   party: string;
@@ -15,6 +21,7 @@ export type PartyResult = {
   sdEcon: number | null;
   sdSocial: number | null;
   points: [number, number][];
+  extra: ExtraStats;
 };
 
 export type ResultsResponse = {
@@ -22,13 +29,16 @@ export type ResultsResponse = {
   filtered: boolean;
   minN: number;
   parties: PartyResult[];
-  self: { n: number; econ: number | null; social: number | null; points: [number, number][] };
+  self: { n: number; econ: number | null; social: number | null; points: [number, number][]; extra: ExtraStats };
+  /** wie viele (passende) Teilnehmende die Zusatzfragen beantwortet haben */
+  extended: number;
 };
 
 /** Eigene Antworten, die nach dem Absenden im localStorage liegen */
+export type MineRating = { party: string; econ: number; social: number } & Partial<Record<ExtraAxis, number | null>>;
 export type Mine = {
-  ratings: { party: string; econ: number; social: number }[];
-  self: { econ: number; social: number } | null;
+  ratings: MineRating[];
+  self: ({ econ: number; social: number } & Partial<Record<ExtraAxis, number | null>>) | null;
   at?: number;
 };
 
@@ -49,18 +59,23 @@ export function filtersToParams(f: Filters, prefix = "", into = new URLSearchPar
 
 export const filtersQuery = (f: Filters) => filtersToParams(f).toString();
 
-export type AxisDiff = { group: number; rest: number; diff: number; z: number };
+export type AxisDiff = {
+  axis: AxisKey;
+  group: number;
+  rest: number;
+  diff: number;
+  z: number;
+  nGroup: number;
+  nRest: number;
+};
 
 /** Eine Gruppe sieht eine Partei signifikant anders als alle anderen Teilnehmenden */
 export type Insight = {
   dim: FilterKey;
   value: string;
   party: string;
-  nGroup: number;
-  nRest: number;
-  /** nur die Achsen, auf denen der Unterschied auffällig ist */
-  econ?: AxisDiff;
-  social?: AxisDiff;
+  /** nur die Achsen, auf denen der Unterschied auffällig ist (sortiert nach Stärke) */
+  axes: AxisDiff[];
   /** die Gruppe sind Wählende genau dieser Partei */
   own: boolean;
 };
