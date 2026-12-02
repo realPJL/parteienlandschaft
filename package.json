@@ -10,7 +10,8 @@
     "seed": "tsx scripts/seed.ts",
     "reset-db": "rm -f data/app.db data/app.db-shm data/app.db-wal",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "embed-test": "node scripts/embed-test.mjs"
   },
   "dependencies": {
     "better-sqlite3": "^13.2.0",

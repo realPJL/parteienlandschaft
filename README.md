@@ -13,6 +13,7 @@ npm run seed         # optional: 200 zufällige Testabgaben
 npm run reset-db     # lokale DB löschen (Dev-Server vorher stoppen)
 npm test             # Tests (Vitest), jede Testdatei mit eigener Wegwerf-DB
 npm run typecheck
+npm run embed-test   # Einbettung testen (simuliert fremde Website auf :5055), optional: -- http://localhost:3000
 ```
 
 Die GitHub Action (`.github/workflows/ci.yml`) prüft bei jedem Push Lint, Typen, Tests und Build, baut das Docker-Image, startet es und testet alle Seiten sowie das Backup-Skript.
