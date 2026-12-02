@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { partyById } from "@/config/parties";
 import { AXES } from "@/config/axes";
-import { compare, describe, verdict, MIN_COMPARE_N } from "@/lib/compare";
+import { compare, describe, verdict, MIN_COMPARE_N, TENDENCY_THRESHOLD } from "@/lib/compare";
 import type { Mine, ResultsResponse } from "@/lib/filters";
 
 const f1 = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
@@ -26,7 +27,7 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
 
   const worst = c.diffs[0];
   const best = c.diffs[c.diffs.length - 1];
-  const bias = describe(c.meanD, 1.5);
+  const bias = describe(c.meanD, TENDENCY_THRESHOLD);
   const hasExtra = c.axesUsed.some((a) => a !== "econ" && a !== "social");
   const closest = c.closestToSelf ? partyById(c.closestToSelf.party) : null;
 
@@ -96,7 +97,10 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
         {shared === "error" && <span className="text-sm text-red-600">Teilen hat nicht geklappt.</span>}
         <span className="text-xs text-muted">
           Verglichen über {c.diffs.length} {c.diffs.length === 1 ? "Partei" : "Parteien"} und {c.axesUsed.length}{" "}
-          Themen ({c.axesUsed.map((a) => AXES[a].label).join(", ")}), ohne Filter.
+          Themen ({c.axesUsed.map((a) => AXES[a].label).join(", ")}), ohne Filter.{" "}
+          <Link href="/methodik#ergebnis" className="underline">
+            Wie wird das berechnet?
+          </Link>
         </span>
       </div>
     </div>

@@ -6,7 +6,8 @@ import type { AxisStat, ExtraStats, Filters, PartyResult, ResultsResponse } from
 export * from "./filters";
 
 export const MIN_N = 5;
-const POINTS_PER_PARTY = 150;
+/** Stichprobe an Einzelpunkten pro Partei für die Darstellung */
+export const POINTS_PER_PARTY = 150;
 
 const QUADRANT_SQL: Record<string, string> = {
   lp: "s.self_econ < 0 AND s.self_social < 0",

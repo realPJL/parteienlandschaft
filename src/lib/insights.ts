@@ -8,9 +8,14 @@ export const INSIGHT_MIN_N = 15;
 export const INSIGHT_MIN_DIFF = 1;
 /** Fehlerniveau über ALLE Vergleiche zusammen (Bonferroni) */
 export const INSIGHT_ALPHA = 0.05;
-const MAX_INSIGHTS = 15;
-const EXTRA_SLOTS = 3;
-const CACHE_MS = 60_000;
+export const MAX_INSIGHTS = 15;
+/** Plätze, die für Auffälligkeiten zu Zusatzthemen reserviert sind */
+export const EXTRA_SLOTS = 3;
+export const CACHE_MS = 60_000;
+/** Vielfaltsregeln: max. Auffälligkeiten pro Gruppe, Partei, Merkmal und zur "eigenen Partei" */
+export const DIVERSITY = { perGroup: 2, perParty: 2, perDimension: 6, ownParty: 3 } as const;
+/** Max. Achsen pro Satz */
+export const MAX_AXES_PER_INSIGHT = 2;
 
 const DIM_SQL: Record<FilterKey, string> = {
   age_group: "s.age_group",
@@ -64,10 +69,10 @@ function axisDiff(axis: AxisKey, a: Sums[AxisKey], b: Sums[AxisKey]): AxisDiff |
 
 /** Max. 2 Achsen pro Satz; ein auffälliges Zusatzthema wird dabei nicht verdrängt */
 function pickAxes(axes: AxisDiff[]): AxisDiff[] {
-  if (axes.length <= 2) return axes;
+  if (axes.length <= MAX_AXES_PER_INSIGHT) return axes;
   const isCore = (d: AxisDiff) => (CORE_AXES as readonly string[]).includes(d.axis);
   const firstExtra = axes.find((d) => !isCore(d));
-  if (!firstExtra || axes.slice(0, 2).includes(firstExtra)) return axes.slice(0, 2);
+  if (!firstExtra || axes.slice(0, MAX_AXES_PER_INSIGHT).includes(firstExtra)) return axes.slice(0, MAX_AXES_PER_INSIGHT);
   return [axes[0], firstExtra];
 }
 
@@ -139,11 +144,11 @@ export function computeInsights(): InsightsResponse {
       const id = `${c.dim}:${c.value}:${c.party}`;
       if (taken.has(id)) continue;
       const keys: [string, number][] = [
-        [`g:${c.dim}:${c.value}`, 2],
-        [`p:${c.party}`, 2],
-        [`d:${c.dim}`, 6],
+        [`g:${c.dim}:${c.value}`, DIVERSITY.perGroup],
+        [`p:${c.party}`, DIVERSITY.perParty],
+        [`d:${c.dim}`, DIVERSITY.perDimension],
       ];
-      if (c.dim === "last_vote" && c.value === c.party) keys.push(["own", 3]);
+      if (c.dim === "last_vote" && c.value === c.party) keys.push(["own", DIVERSITY.ownParty]);
       if (keys.some(([k, max]) => full(k, max))) continue;
       keys.forEach(([k]) => bump(k));
       taken.add(id);

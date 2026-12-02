@@ -1,0 +1,306 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import Prose from "@/components/Prose";
+import { AXES, ALL_AXES, AXIS_MAX, AXIS_MIN, EXTRA_AXES } from "@/config/axes";
+import { PARTIES } from "@/config/parties";
+import { GIT_COMMIT, SITE } from "@/config/site";
+import { DESCRIBE_THRESHOLD, MIN_COMPARE_N, TENDENCY_THRESHOLD } from "@/lib/compare";
+import { IP_HASH_TTL_MS } from "@/lib/db";
+import {
+  CACHE_MS,
+  DIVERSITY,
+  EXTRA_SLOTS,
+  getInsights,
+  INSIGHT_ALPHA,
+  INSIGHT_MIN_DIFF,
+  INSIGHT_MIN_N,
+  MAX_AXES_PER_INSIGHT,
+  MAX_INSIGHTS,
+} from "@/lib/insights";
+import { fmt1 } from "@/lib/labels";
+import { RATE_LIMIT } from "@/lib/limits";
+import { getTotalSubmissions, MIN_N, POINTS_PER_PARTY } from "@/lib/results";
+
+export const metadata: Metadata = {
+  title: "Methodik – Parteienlandschaft",
+  description: "Wie die Parteienlandschaft rechnet: Durchschnitte, Filter, persönliches Ergebnis und Auffälligkeiten.",
+};
+export const dynamic = "force-dynamic";
+
+/** Typografisch korrektes Vorzeichen (− statt -) */
+const signed = (v: number) => (v < 0 ? `−${-v}` : `+${v}`);
+
+/** Link auf eine Datei im Repo – in genau der Version, die gerade läuft */
+function Src({ path, children }: { path: string; children?: React.ReactNode }) {
+  const ref = /^[0-9a-f]{40}$/.test(GIT_COMMIT) ? GIT_COMMIT : "main";
+  return <a href={`${SITE.repo}/blob/${ref}/${path}`}>{children ?? <code>{path}</code>}</a>;
+}
+
+const TOC = [
+  ["kurz", "Kurz gesagt"],
+  ["fragen", "Was gefragt wird"],
+  ["durchschnitt", "Durchschnitt und Streuung"],
+  ["filter", "Filter und Vergleiche"],
+  ["ergebnis", "Dein persönliches Ergebnis"],
+  ["auffaelligkeiten", "Auffälligkeiten"],
+  ["manipulation", "Schutz vor Manipulation"],
+  ["grenzen", "Grenzen"],
+] as const;
+
+export default function Page() {
+  const insights = getInsights();
+  const total = getTotalSubmissions();
+  const pThreshold = INSIGHT_ALPHA / Math.max(1, insights.tests);
+  const ttlMin = Math.round(IP_HASH_TTL_MS / 60_000);
+
+  return (
+    <Prose>
+      <h1>Methodik</h1>
+      <p>
+        Hier steht, wie die Seite rechnet – ohne Vereinfachungen. Alle Zahlen auf dieser Seite (Mindestanzahlen,
+        Schwellen, Grenzen) kommen direkt aus dem Code, der gerade läuft. Zu jedem Abschnitt gibt es einen Link auf die
+        entsprechende Datei im{" "}
+        <a href={SITE.repo}>öffentlichen Repository</a>
+        {/^[0-9a-f]{40}$/.test(GIT_COMMIT) && (
+          <>
+            , in genau dieser Version (<code>{GIT_COMMIT.slice(0, 7)}</code>)
+          </>
+        )}
+        .
+      </p>
+      <nav className="mb-6 rounded-xl border border-border p-4 text-sm">
+        <ol>
+          {TOC.map(([id, label]) => (
+            <li key={id}>
+              <a href={`#${id}`}>{label}</a>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <h2 id="kurz">Kurz gesagt</h2>
+      <ul>
+        <li>Die Seite zeigt, wie die Teilnehmenden die Parteien <b>wahrnehmen</b> – nicht, wo die Parteien „wirklich“ stehen.</li>
+        <li>Alle Werte sind einfache Durchschnitte. Niemand wird gewichtet, nichts wird nachträglich angepasst.</li>
+        <li>
+          Gruppen werden erst ab einer Mindestzahl an Antworten gezeigt, „Auffälligkeiten“ nur, wenn sie statistisch
+          sehr unwahrscheinlich Zufall sind.
+        </li>
+        <li>Die Teilnehmenden sind keine repräsentative Stichprobe der Bevölkerung.</li>
+      </ul>
+
+      <h2 id="fragen">Was gefragt wird</h2>
+      <p>
+        Jede Partei wird auf Schiebereglern von <code>{signed(AXIS_MIN)}</code> bis <code>{signed(AXIS_MAX)}</code> (in
+        0,5er-Schritten) eingeordnet:
+      </p>
+      <ul>
+        {ALL_AXES.map((a) => (
+          <li key={a}>
+            <b>{AXES[a].label}</b>: {AXES[a].min} ({signed(AXIS_MIN)}) bis {AXES[a].max} ({signed(AXIS_MAX)})
+            {(EXTRA_AXES as readonly string[]).includes(a) && " – optional"}
+          </li>
+        ))}
+      </ul>
+      <ul>
+        <li>
+          Die {PARTIES.length} Parteien kommen in <b>zufälliger Reihenfolge</b>, damit nicht immer dieselben Parteien
+          am Anfang (mit mehr Aufmerksamkeit) oder am Ende (mit mehr Ermüdung) stehen.
+        </li>
+        <li>
+          Die Regler haben <b>keinen Startwert</b>. Weiter geht es erst, wenn beide gesetzt sind – sonst würde
+          schnelles Durchklicken alle Parteien in die Mitte ziehen. „Kenne ich nicht“ überspringt eine Partei.
+        </li>
+        <li>
+          Danach: die eigene Position auf denselben Achsen und freiwillige Angaben (Alter, Bundesland, Wohnort,
+          Geschlecht, zuletzt gewählte Partei, Interesse an Politik). Alles optional.
+        </li>
+        <li>
+          Die Grundrunde wird sofort gespeichert. Wer möchte, ordnet danach in einer Zusatzrunde dieselben Parteien
+          noch bei {EXTRA_AXES.map((a) => AXES[a].label).join(", ")} ein. Nicht berührte Regler zählen dort als „weiß
+          ich nicht“. Deshalb haben die Zusatzthemen eigene, meist kleinere Fallzahlen.
+        </li>
+      </ul>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/config/axes.ts" />, <Src path="src/app/umfrage/Survey.tsx" />,{" "}
+        <Src path="src/lib/schema.ts" /> (was der Server akzeptiert)
+      </p>
+
+      <h2 id="durchschnitt">Durchschnitt und Streuung</h2>
+      <ul>
+        <li>
+          Der <b>Punkt</b> einer Partei ist der arithmetische Mittelwert aller Einordnungen, getrennt pro Achse.
+        </li>
+        <li>
+          Die <b>gestrichelte Ellipse</b> zeigt ±1 Standardabweichung, getrennt pro Achse (achsenparallel). Grob: Etwa
+          zwei Drittel der Einordnungen liegen innerhalb. Eine große Ellipse heißt: Die Leute sind sich uneinig.
+        </li>
+        <li>
+          „Einzelne Antworten“ zeigt eine zufällige Stichprobe von höchstens {POINTS_PER_PARTY} Einordnungen pro
+          Partei – bei jedem Laden neu gezogen.
+        </li>
+        <li>
+          Bei den Zusatzthemen ist der Balken ebenfalls ±1 Standardabweichung. Gezählt werden nur die Antworten, die
+          zum jeweiligen Thema tatsächlich gegeben wurden.
+        </li>
+        <li>Deine eigene Abgabe ist in den Durchschnitten enthalten.</li>
+      </ul>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/lib/results.ts" />
+      </p>
+
+      <h2 id="filter">Filter und Vergleiche</h2>
+      <ul>
+        <li>
+          Filter wählen Abgaben aus, deren Angabe genau passt. Wer „keine Angabe“ gewählt hat, fällt bei diesem Filter
+          heraus.
+        </li>
+        <li>
+          <b>Selbstbild</b> wird aus der eigenen Position berechnet: z.B. „links-progressiv“ = Wirtschaft &lt; 0{" "}
+          <i>und</i> Gesellschaft &lt; 0. Wer auf einer Achse genau 0 angibt, gehört zu keinem Quadranten.
+        </li>
+        <li>
+          Sobald ein Filter aktiv ist, werden Parteien mit weniger als <b>{MIN_N} Antworten</b> ausgeblendet – zum
+          Schutz einzelner Personen und weil ein Durchschnitt aus 2–3 Antworten nichts aussagt.
+        </li>
+        <li>
+          Beim <Link href="/vergleich">Gruppenvergleich</Link> bedeutet „alle außer Gruppe A“ wirklich alle übrigen
+          Abgaben – auch die ohne Angabe. Die Spalte „Abst.“ ist der Abstand der beiden Gruppen-Durchschnitte auf dem
+          Kompass: √(ΔWirtschaft² + ΔGesellschaft²).
+        </li>
+      </ul>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/lib/results.ts" /> (<code>whereClause</code>), <Src path="src/app/vergleich/Compare.tsx" />
+      </p>
+
+      <h2 id="ergebnis">Dein persönliches Ergebnis</h2>
+      <p>
+        Nach dem Abschicken wird deine Einordnung mit dem Durchschnitt <b>aller</b> Teilnehmenden verglichen
+        (unabhängig von gesetzten Filtern). Deine Antworten dafür liegen nur in deinem Browser.
+      </p>
+      <ol>
+        <li>
+          Pro Partei: Abweichung <code>d</code> auf jeder Achse, die du beantwortet hast und für die es mindestens{" "}
+          {MIN_COMPARE_N} Crowd-Antworten gibt.
+        </li>
+        <li>
+          Abstand pro Partei: <code>√(Mittelwert von d²) · √2</code>. Bei zwei Achsen ist das genau der Abstand auf
+          dem Kompass; mit Zusatzthemen bleibt die Skala dadurch vergleichbar.
+        </li>
+        <li>
+          <b>Übereinstimmung</b> = <code>100 % · (1 − mittlerer Abstand / {fmt1(Math.hypot(10, 10))})</code>, mindestens
+          0 %. {fmt1(Math.hypot(10, 10))} ist der Abstand von der Mitte in eine Ecke des Kompasses.
+        </li>
+        <li>
+          „Größte Abweichung“ und „Volltreffer“ sind die Parteien mit dem größten bzw. kleinsten Abstand. Eine Richtung
+          wird ab {fmt1(DESCRIBE_THRESHOLD)} Punkten genannt.
+        </li>
+        <li>
+          „Deine Tendenz“: Mittelwert deiner Abweichungen über alle Parteien. Ab {fmt1(TENDENCY_THRESHOLD)} Punkten gilt
+          sie als systematisch.
+        </li>
+        <li>„Dir am nächsten“: die Partei, deren Crowd-Durchschnitt am nächsten an deiner eigenen Position liegt.</li>
+      </ol>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/lib/compare.ts" />
+      </p>
+
+      <h2 id="auffaelligkeiten">Auffälligkeiten</h2>
+      <p>Die Seite sucht automatisch nach Gruppen, die eine Partei anders sehen als alle anderen:</p>
+      <ol>
+        <li>
+          Für jede Gruppe (jeder Wert jedes Filters, z.B. „Frauen“, „Grünen-Wählende“, „Rechts-Konservative“), jede
+          Partei und jede Achse werden die Einordnungen der Gruppe mit denen <b>aller anderen</b> verglichen.
+        </li>
+        <li>Geprüft wird nur, wenn beide Seiten mindestens {INSIGHT_MIN_N} Bewertungen haben.</li>
+        <li>
+          Test: Welch-t-Test (ungleiche Varianzen), wegen der Mindestgröße mit der Normalverteilung angenähert,
+          zweiseitig.
+        </li>
+        <li>
+          <b>Bonferroni-Korrektur</b>: Weil sehr viele Vergleiche gleichzeitig laufen, würden bei einer normalen
+          Schwelle (p &lt; {INSIGHT_ALPHA}) allein durch Zufall viele „Treffer“ entstehen. Deshalb muss jeder einzelne
+          Vergleich p &lt; {INSIGHT_ALPHA} / Anzahl der Vergleiche erreichen. Damit liegt die Wahrscheinlichkeit, dass
+          auch nur ein reiner Zufallstreffer angezeigt wird, unter {Math.round(INSIGHT_ALPHA * 100)} %.
+        </li>
+        <li>
+          Zusätzlich muss der Unterschied mindestens {fmt1(INSIGHT_MIN_DIFF)} Punkt betragen – bei vielen Antworten
+          sind sonst auch winzige, bedeutungslose Unterschiede „signifikant“.
+        </li>
+      </ol>
+      <div className="mb-4 rounded-xl border border-border p-4 text-sm">
+        <b>Gerade jetzt</b> ({total.toLocaleString("de-DE")} Teilnahmen): {insights.tests.toLocaleString("de-DE")}{" "}
+        Vergleiche → Schwelle p &lt; {pThreshold.toExponential(1).replace(".", ",")} →{" "}
+        {insights.insights.length} {insights.insights.length === 1 ? "Auffälligkeit" : "Auffälligkeiten"}. Neu
+        berechnet höchstens alle {Math.round(CACHE_MS / 1000)} Sekunden.
+      </div>
+      <h3>Auswahl und Formulierung</h3>
+      <ul>
+        <li>
+          Sortiert nach Größe des Unterschieds; angezeigt werden höchstens {MAX_INSIGHTS}. Damit nicht eine Gruppe oder
+          Partei alles dominiert: max. {DIVERSITY.perGroup} pro Gruppe, {DIVERSITY.perParty} pro Partei,{" "}
+          {DIVERSITY.perDimension} pro Merkmal und {DIVERSITY.ownParty} der Art „Wählende sehen die eigene Partei …“.
+        </li>
+        <li>
+          Bis zu {EXTRA_SLOTS} Plätze sind für Zusatzthemen reserviert – dort gibt es weniger Antworten, und die
+          Effekte sind meist kleiner, sodass sie sonst nie auftauchen würden.
+        </li>
+        <li>Pro Satz werden höchstens {MAX_AXES_PER_INSIGHT} Achsen genannt; die Zahl in Klammern ist der Unterschied in Punkten.</li>
+        <li>
+          „weniger rechts“ statt „weiter links“ heißt: Beide Gruppen sehen die Partei rechts, die Gruppe nur weniger
+          stark.
+        </li>
+      </ul>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/lib/insights.ts" />, Tests: <Src path="tests/insights.test.ts" /> (u.a.: bei reinen
+        Zufallsdaten wird nichts gefunden)
+      </p>
+
+      <h2 id="manipulation">Schutz vor Manipulation</h2>
+      <ul>
+        <li>
+          Pro IP-Adresse sind höchstens {RATE_LIMIT} Abgaben pro Stunde möglich. Dafür wird ein Hash der IP gespeichert
+          und nach {ttlMin} Minuten gelöscht.
+        </li>
+        <li>Ein für Menschen unsichtbares Formularfeld fängt einfache Bots ab.</li>
+        <li>
+          Die Zusatzrunde kann nur die eigene, gerade abgeschickte Abgabe ergänzen (per Einmal-Code, max. {ttlMin}{" "}
+          Minuten) – und nur für Parteien, die man vorher eingeordnet hat.
+        </li>
+        <li>
+          Ehrlich gesagt: Wer gezielt mit vielen IP-Adressen abstimmt, kann die Ergebnisse trotzdem verzerren. Eine
+          anonyme Umfrage ohne Anmeldung lässt sich nicht vollständig absichern.
+        </li>
+        <li>
+          Der komplette Code ist öffentlich, und jeder Push wird automatisch getestet. Die Version, die gerade läuft,
+          steht unten auf jeder Seite.
+        </li>
+      </ul>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/app/api/submit/route.ts" />, <Src path="src/app/api/extend/route.ts" />, Tests:{" "}
+        <Src path="tests/api.test.ts" />
+      </p>
+
+      <h2 id="grenzen">Grenzen</h2>
+      <ul>
+        <li>
+          <b>Nicht repräsentativ:</b> Hier macht mit, wer die Seite findet und Lust hat. Das sind vermutlich eher
+          jüngere und politisch interessierte Menschen. Es wird nicht gewichtet.
+        </li>
+        <li>
+          <b>Wahrnehmung, nicht Wahrheit:</b> Die Seite misst, wo Leute eine Partei sehen – nicht, was im Programm steht.
+        </li>
+        <li>
+          <b>Vereinfachung:</b> Zwei bis fünf Achsen bilden Politik nur grob ab. „Links/rechts“ und
+          „progressiv/konservativ“ verstehen nicht alle gleich.
+        </li>
+        <li>
+          <b>Selbstauskunft:</b> Alle Angaben zur Person sind freiwillig und ungeprüft.
+        </li>
+      </ul>
+      <p>
+        Fehler gefunden oder eine Idee? Der Code liegt auf <a href={SITE.repo}>GitHub</a>.
+      </p>
+    </Prose>
+  );
+}

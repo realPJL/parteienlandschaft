@@ -3,10 +3,10 @@ import crypto from "node:crypto";
 import { getDb, IP_HASH_TTL_MS, purgeIpHashes } from "@/lib/db";
 import { submissionSchema } from "@/lib/schema";
 import { hashToken, newToken } from "@/lib/token";
+import { RATE_LIMIT } from "@/lib/limits";
 
 export const dynamic = "force-dynamic";
 
-const RATE_LIMIT = 3; // Abgaben pro Stunde und IP
 const SALT = process.env.IP_SALT ?? "parteienlandschaft-dev-salt";
 
 function ipHash(req: NextRequest) {

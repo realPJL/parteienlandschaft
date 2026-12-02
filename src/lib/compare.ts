@@ -5,7 +5,11 @@ import type { Mine, PartyResult, ResultsResponse } from "./filters";
 /** Ab so vielen Antworten ist ein Vergleich mit der Crowd sinnvoll (eigene Antwort ist mitgezählt) */
 export const MIN_COMPARE_N = 5;
 /** Halbe Diagonale des Kompasses – ab diesem mittleren Abstand gibt es 0 % Übereinstimmung */
-const MAX_DIST = Math.hypot(10, 10);
+export const MAX_DIST = Math.hypot(10, 10);
+/** Ab dieser Abweichung (Punkte) wird eine Richtung genannt */
+export const DESCRIBE_THRESHOLD = 1;
+/** Ab dieser mittleren Abweichung gilt eine Tendenz als systematisch */
+export const TENDENCY_THRESHOLD = 1.5;
 
 type AxisValues = Partial<Record<AxisKey, number>>;
 
@@ -92,7 +96,7 @@ export function compare(mine: Mine, data: ResultsResponse): Comparison | null {
 }
 
 /** "weiter links und beim Klima wirtschaftsorientierter" – die (max. 2) stärksten Abweichungen in Worten */
-export function describe(d: AxisValues, threshold = 1): string {
+export function describe(d: AxisValues, threshold = DESCRIBE_THRESHOLD): string {
   return (Object.entries(d) as [AxisKey, number][])
     .filter(([, v]) => Math.abs(v) >= threshold)
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))

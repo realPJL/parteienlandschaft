@@ -86,7 +86,10 @@ export default function Insights() {
           einmal laufen, ist die Hürde mit einer Bonferroni-Korrektur entsprechend hoch (p &lt;{" "}
           {data.alpha} / {data.tests.toLocaleString("de-DE")}). Die Wahrscheinlichkeit, dass hier auch nur ein
           reiner Zufallstreffer steht, liegt damit unter {Math.round(data.alpha * 100)} %. Die Teilnehmenden sind
-          trotzdem keine repräsentative Stichprobe der Bevölkerung.
+          trotzdem keine repräsentative Stichprobe der Bevölkerung.{" "}
+          <Link href="/methodik#auffaelligkeiten" className="text-accent underline">
+            Mehr zur Methodik
+          </Link>
         </p>
       </details>
     </section>

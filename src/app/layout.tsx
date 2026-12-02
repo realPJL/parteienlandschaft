@@ -43,6 +43,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               )}
             </p>
             <nav className="flex gap-4">
+              <Link href="/methodik" className="hover:text-foreground">Methodik</Link>
               <Link href="/impressum" className="hover:text-foreground">Impressum</Link>
               <Link href="/datenschutz" className="hover:text-foreground">Datenschutz</Link>
             </nav>
