@@ -6,11 +6,13 @@ import { partyById } from "@/config/parties";
 import { AXES } from "@/config/axes";
 import { compare, describe, verdict, MIN_COMPARE_N, TENDENCY_THRESHOLD } from "@/lib/compare";
 import type { Mine, ResultsResponse } from "@/lib/filters";
+import { shareLink, type ShareResult } from "@/lib/share";
+import { encodeView } from "@/lib/viewcode";
 
 const f1 = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
 export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResponse }) {
-  const [shared, setShared] = useState<"" | "copied" | "error">("");
+  const [shared, setShared] = useState<ShareResult | null>(null);
   const c = compare(mine, data);
 
   if (!c) {
@@ -21,6 +23,7 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
           Sobald pro Partei mindestens {MIN_COMPARE_N} Antworten da sind, siehst du hier, wie deine Einordnung im
           Vergleich zur Crowd abschneidet. Schau später nochmal vorbei!
         </p>
+        <ShareView mine={mine} primary />
       </div>
     );
   }
@@ -35,16 +38,7 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
     // Eigene Seite mit Vorschaubild ("78 % Übereinstimmung") für Social Media
     const url = `${window.location.origin}/teilen/${c!.match}`;
     const text = `Ich stimme bei der Parteienlandschaft zu ${c!.match} % mit der Crowd überein. Wo würdest du die Parteien einordnen?`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: "Parteienlandschaft", text, url });
-      } else {
-        await navigator.clipboard.writeText(`${text} ${url}`);
-        setShared("copied");
-      }
-    } catch (e) {
-      if ((e as Error)?.name !== "AbortError") setShared("error");
-    }
+    setShared(await shareLink(text, url));
   }
 
   return (
@@ -96,7 +90,8 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
         <button className="btn-primary" onClick={share}>Ergebnis teilen</button>
         {shared === "copied" && <span className="text-sm text-muted">In die Zwischenablage kopiert!</span>}
         {shared === "error" && <span className="text-sm text-red-600">Teilen hat nicht geklappt.</span>}
-        <span className="text-xs text-muted">
+        <ShareView mine={mine} />
+        <span className="w-full text-xs text-muted">
           Verglichen über {c.diffs.length} {c.diffs.length === 1 ? "Partei" : "Parteien"} und {c.axesUsed.length}{" "}
           Themen ({c.axesUsed.map((a) => AXES[a].label).join(", ")}), ohne Filter.{" "}
           <Link href="/methodik#ergebnis" className="underline">
@@ -117,5 +112,37 @@ function Fact({ title, color, children }: { title: string; color?: string; child
       </div>
       {children}
     </li>
+  );
+}
+
+/** Eigenen Kompass teilen – funktioniert auch ohne Crowd-Daten */
+function ShareView({ mine, primary = false }: { mine: Mine; primary?: boolean }) {
+  const [withSelf, setWithSelf] = useState(false);
+  const [state, setState] = useState<ShareResult | null>(null);
+
+  async function share() {
+    const url = `${window.location.origin}/sicht/${encodeView(mine, withSelf)}`;
+    setState(await shareLink("So sehe ich die Parteien – wie siehst du das?", url));
+  }
+
+  return (
+    <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${primary ? "mt-4" : ""}`}>
+      <button className={primary ? "btn-primary" : "btn-ghost"} onClick={share}>
+        Meinen Kompass teilen
+      </button>
+      {mine.self && (
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-muted">
+          <input
+            type="checkbox"
+            checked={withSelf}
+            onChange={(e) => setWithSelf(e.target.checked)}
+            className="accent-[var(--accent)]"
+          />
+          eigene Position mit teilen
+        </label>
+      )}
+      {state === "copied" && <span className="text-sm text-muted">Link kopiert!</span>}
+      {state === "error" && <span className="text-sm text-red-600">Teilen hat nicht geklappt.</span>}
+    </div>
   );
 }

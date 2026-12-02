@@ -75,7 +75,15 @@ export default function Page() {
       <p>
         Nach dem Absenden speichert die Seite deine eigenen Antworten im localStorage deines Browsers, damit du sie
         mit den Ergebnissen vergleichen kannst. Diese Daten verlassen deinen Browser nicht und lassen sich über die
-        Browser-Einstellungen jederzeit löschen.
+        Browser-Einstellungen jederzeit löschen – es sei denn, du teilst sie selbst (siehe nächster Abschnitt).
+      </p>
+
+      <h2>Kompass teilen</h2>
+      <p>
+        Wenn du „Meinen Kompass teilen“ nutzt, werden deine Einordnungen der Parteien – und nur wenn du das ankreuzt
+        auch deine eigene Position – in den Link selbst geschrieben. Dafür wird nichts zusätzlich auf dem Server
+        gespeichert. Wer den Link hat, kann diese Einordnungen sehen; wie bei jedem Seitenaufruf kann der Link in den
+        Server-Logs (siehe oben) auftauchen. Teile ihn also nur, wenn du das möchtest.
       </p>
 
       <h2>Schriftarten</h2>
