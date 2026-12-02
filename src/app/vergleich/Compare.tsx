@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Compass, { type CompassMarker } from "@/components/Compass";
 import FilterBar from "@/components/FilterBar";
 import ExtraAxes from "@/components/ExtraAxes";
+import DemoBanner, { REAL_PARAM } from "@/components/DemoBanner";
 import { PARTIES, partyById } from "@/config/parties";
 import { filtersFromParams, filtersToParams, type Filters, type PartyResult } from "@/lib/filters";
 import { filtersLabel, fmt1 } from "@/lib/labels";
@@ -34,12 +35,13 @@ export default function Compare() {
   const a = useMemo(() => (hasParams ? filtersFromParams(params, "a_") : PRESETS[0].a), [params, hasParams]);
   const b = useMemo(() => (hasParams ? filtersFromParams(params, "b_") : PRESETS[0].b), [params, hasParams]);
   const bRest = params.get("b_rest") === "1";
+  const real = params.get(REAL_PARAM) === "1";
   const [hover, setHover] = useState<string | null>(null);
   const focus = hover ?? params.get("p");
 
-  const A = useResults(a);
+  const A = useResults(a, false, real);
   // "alle anderen" = Komplement von A
-  const B = useResults(bRest ? a : b, bRest);
+  const B = useResults(bRest ? a : b, bRest, real);
 
   const labelA = filtersLabel(a);
   const labelB = bRest ? (Object.keys(a).length ? `Alle außer ${labelA}` : "Niemand") : filtersLabel(b);
@@ -52,6 +54,7 @@ export default function Compare() {
     else filtersToParams(next.b ?? b, "b_", q);
     // Ohne Parameter würde wieder das Standard-Preset greifen → Marker setzen
     if (![...q.keys()].length) q.set("a_", "");
+    if (real) q.set(REAL_PARAM, "1");
     router.replace(`${pathname}?${q}`, { scroll: false });
   }
 
@@ -92,6 +95,8 @@ export default function Compare() {
         <h1 className="text-3xl font-bold tracking-tight">Gruppen vergleichen</h1>
         <p className="mt-1 text-muted">Wie unterschiedlich sehen zwei Gruppen die Parteien?</p>
       </div>
+
+      <DemoBanner mode={A.data?.mode} />
 
       <div className="flex flex-wrap gap-2">
         {PRESETS.map((pr) => {
@@ -149,7 +154,11 @@ export default function Compare() {
 
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className={`card transition-opacity ${loading ? "opacity-60" : ""}`}>
-          <Compass markers={markers} onHover={(id) => setHover(id?.replace(/__b$/, "") ?? null)} />
+          <Compass
+            markers={markers}
+            onHover={(id) => setHover(id?.replace(/__b$/, "") ?? null)}
+            watermark={A.data?.mode?.demo ? "Beispieldaten" : undefined}
+          />
           <p className="mt-3 text-sm text-muted">
             ● = {labelA} ({A.data?.total.toLocaleString("de-DE") ?? "…"} Teilnahmen) · ○ = {labelB} (
             {B.data?.total.toLocaleString("de-DE") ?? "…"}). Die Linie zeigt den Unterschied.

@@ -17,23 +17,30 @@ function Sentence({ i }: { i: Insight }) {
   );
 }
 
-export default function Insights() {
+export default function Insights({ real = false }: { real?: boolean }) {
   const [data, setData] = useState<InsightsResponse | null>(null);
   const [all, setAll] = useState(false);
 
   useEffect(() => {
-    fetch("/api/insights")
+    fetch(real ? "/api/insights?echt=1" : "/api/insights")
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setData)
       .catch(() => {});
-  }, []);
+  }, [real]);
 
   if (!data) return null;
   const list = all ? data.insights : data.insights.slice(0, 5);
 
   return (
     <section className="card">
-      <h2 className="text-lg font-semibold">Auffälligkeiten</h2>
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        Auffälligkeiten
+        {data.mode?.demo && (
+          <span className="rounded-full border border-dashed border-accent px-2 py-0.5 text-xs font-medium text-accent">
+            Beispieldaten
+          </span>
+        )}
+      </h2>
       <p className="mt-1 text-sm text-muted">
         Automatisch gefunden: Wo sieht eine Gruppe eine Partei deutlich anders als alle anderen? Zahlen in Klammern =
         Unterschied in Punkten.
@@ -51,7 +58,7 @@ export default function Insights() {
             return (
               <li key={`${i.dim}-${i.value}-${i.party}`}>
                 <Link
-                  href={`/vergleich?a_${i.dim}=${encodeURIComponent(i.value)}&b_rest=1&p=${i.party}`}
+                  href={`/vergleich?a_${i.dim}=${encodeURIComponent(i.value)}&b_rest=1&p=${i.party}${real ? "&echt=1" : ""}`}
                   className="group flex gap-3 rounded-xl border border-border p-3 text-sm transition hover:border-accent"
                 >
                   <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: p.color }} />

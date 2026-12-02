@@ -5,14 +5,15 @@ import Link from "next/link";
 import Compass, { type CompassMarker } from "@/components/Compass";
 import { partyById } from "@/config/parties";
 import { directionWord, fmt1 } from "@/lib/labels";
-import type { SelfImageParty, SelfImageResponse } from "@/lib/filters";
+import type { DataMode, SelfImageParty, SelfImageResponse } from "@/lib/filters";
+import DemoBanner from "@/components/DemoBanner";
 
 const pos = (m: SelfImageParty["own"]) =>
   m.econ && m.social ? { econ: m.econ.mean, social: m.social.mean } : null;
 
 const signed = (v: number) => (v < 0 ? `−${fmt1(-v)}` : `+${fmt1(v)}`);
 
-export default function SelfImage({ data }: { data: SelfImageResponse }) {
+export default function SelfImage({ data, mode }: { data: SelfImageResponse; mode: DataMode }) {
   const [hover, setHover] = useState<string | null>(null);
   const focus = hover?.replace(/__own$/, "") ?? null;
 
@@ -60,6 +61,8 @@ export default function SelfImage({ data }: { data: SelfImageResponse }) {
         </p>
       </div>
 
+      <DemoBanner mode={mode} />
+
       {shown.length === 0 ? (
         <div className="card text-center text-muted">
           <p>
@@ -85,7 +88,12 @@ export default function SelfImage({ data }: { data: SelfImageResponse }) {
 
           <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
             <div className="card">
-              <Compass markers={markers} onHover={setHover} highlight={null} />
+              <Compass
+                markers={markers}
+                onHover={setHover}
+                highlight={null}
+                watermark={mode.demo ? "Beispieldaten" : undefined}
+              />
               <p className="mt-3 text-sm text-muted">
                 ● Fremdbild (alle anderen) · ○ Eigenbild (eigene Wählende), verbunden durch eine Linie. Je länger die
                 Linie, desto größer der Unterschied.
@@ -99,6 +107,7 @@ export default function SelfImage({ data }: { data: SelfImageResponse }) {
                   r={r}
                   dist={dist!}
                   data={data}
+                  real={!mode.demo}
                   active={focus === r.party}
                   onHover={setHover}
                 />
@@ -147,12 +156,14 @@ function PartyRow({
   data,
   active,
   onHover,
+  real,
 }: {
   r: SelfImageParty;
   dist: number;
   data: SelfImageResponse;
   active: boolean;
   onHover: (id: string | null) => void;
+  real: boolean;
 }) {
   const p = partyById(r.party)!;
   const sig = r.axes.filter((d) => d.significant).slice(0, 2);
@@ -161,7 +172,7 @@ function PartyRow({
   return (
     <li>
       <Link
-        href={`/vergleich?a_last_vote=${r.party}&b_rest=1&p=${r.party}`}
+        href={`/vergleich?a_last_vote=${r.party}&b_rest=1&p=${r.party}${real ? "&echt=1" : ""}`}
         className={`block rounded-xl border p-3 text-sm transition hover:border-accent ${active ? "border-accent" : "border-transparent"}`}
         onMouseEnter={() => onHover(r.party)}
         onMouseLeave={() => onHover(null)}

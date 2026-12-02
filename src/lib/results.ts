@@ -1,3 +1,4 @@
+import type Database from "better-sqlite3";
 import { getDb } from "./db";
 import { PARTIES } from "@/config/parties";
 import { ENUMS } from "@/config/profile";
@@ -73,8 +74,7 @@ function extraStats(row: Record<string, number | null> | undefined, hideBelow: n
   return out;
 }
 
-export function getResults(f: Filters, invert = false): ResultsResponse {
-  const db = getDb();
+export function getResults(f: Filters, invert = false, db: Database.Database = getDb()): ResultsResponse {
   const { sql, args } = whereClause(f, invert);
   const filtered = invert || Object.keys(f).length > 0;
 
@@ -161,6 +161,6 @@ export function getResults(f: Filters, invert = false): ResultsResponse {
   };
 }
 
-export function getTotalSubmissions(): number {
-  return (getDb().prepare("SELECT COUNT(*) AS c FROM submissions").get() as { c: number }).c;
+export function getTotalSubmissions(db: Database.Database = getDb()): number {
+  return (db.prepare("SELECT COUNT(*) AS c FROM submissions").get() as { c: number }).c;
 }

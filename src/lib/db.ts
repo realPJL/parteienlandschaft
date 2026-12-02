@@ -13,6 +13,12 @@ function init(): Database.Database {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const db = new Database(DB_PATH);
   db.pragma("journal_mode = WAL");
+  createSchema(db);
+  return db;
+}
+
+/** Legt Tabellen an bzw. migriert sie (auch für die Beispieldaten-DB im Arbeitsspeicher) */
+export function createSchema(db: Database.Database) {
   db.pragma("foreign_keys = ON");
   db.exec(`
     CREATE TABLE IF NOT EXISTS submissions (
@@ -39,7 +45,6 @@ function init(): Database.Database {
     CREATE INDEX IF NOT EXISTS idx_sub_ip ON submissions(ip_hash, created_at);
   `);
   migrate(db);
-  return db;
 }
 
 /** Ergänzt fehlende Spalten in bestehenden Datenbanken (idempotent) */

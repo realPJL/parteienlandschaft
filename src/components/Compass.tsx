@@ -25,6 +25,8 @@ type Props = {
   compact?: boolean;
   onHover?: (id: string | null) => void;
   highlight?: string | null;
+  /** z.B. "Beispieldaten": groß und blass quer über den Kompass (auch auf Screenshots sichtbar) */
+  watermark?: string;
 };
 
 const SPAN = AXIS_MAX - AXIS_MIN;
@@ -37,6 +39,7 @@ export default function Compass({
   compact = false,
   onHover,
   highlight,
+  watermark,
 }: Props) {
   const pad = compact ? 8 : 34;
   const inner = size - pad * 2;
@@ -69,6 +72,20 @@ export default function Compass({
           <text x={size / 2 + 6} y={pad - 10}>{AXES.social.max}</text>
           <text x={size / 2 + 6} y={size - pad + 22}>{AXES.social.min}</text>
         </g>
+      )}
+
+      {watermark && (
+        <text
+          x={size / 2}
+          y={size / 2}
+          textAnchor="middle"
+          dominantBaseline="middle"
+          transform={`rotate(-30 ${size / 2} ${size / 2})`}
+          className="fill-foreground font-bold uppercase"
+          style={{ fontSize: size / 11, letterSpacing: size / 120, opacity: 0.07, pointerEvents: "none" }}
+        >
+          {watermark}
+        </text>
       )}
 
       {/* Streuung */}

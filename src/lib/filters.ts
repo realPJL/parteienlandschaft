@@ -24,6 +24,9 @@ export type PartyResult = {
   extra: ExtraStats;
 };
 
+/** Ob Beispieldaten gezeigt werden (solange es weniger als `until` echte Teilnahmen gibt) */
+export type DataMode = { demo: boolean; realTotal: number; until: number };
+
 export type ResultsResponse = {
   total: number; // passende Abgaben
   filtered: boolean;
@@ -32,6 +35,7 @@ export type ResultsResponse = {
   self: { n: number; econ: number | null; social: number | null; points: [number, number][]; extra: ExtraStats };
   /** wie viele (passende) Teilnehmende die Zusatzfragen beantwortet haben */
   extended: number;
+  mode?: DataMode;
 };
 
 /** Eigene Antworten, die nach dem Absenden im localStorage liegen */
@@ -86,6 +90,7 @@ export type InsightsResponse = {
   minN: number;
   minDiff: number;
   alpha: number;
+  mode?: DataMode;
 };
 
 export type SelfImageAxis = AxisDiff & { significant: boolean };

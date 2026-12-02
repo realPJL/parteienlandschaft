@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { getTotalSubmissions } from "@/lib/results";
 import { PARTIES } from "@/config/parties";
+import { DEMO_UNTIL } from "@/lib/demo";
+import { Progress } from "@/components/DemoBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +21,19 @@ export default function Home() {
         <Link href="/umfrage" className="btn-primary px-7 py-3 text-base">Jetzt einordnen</Link>
         <Link href="/ergebnisse" className="btn-ghost px-7 py-3 text-base">Ergebnisse ansehen</Link>
       </div>
-      <p className="mt-6 text-sm text-muted">
-        {total === 0 ? "Noch keine Teilnahmen – sei die erste Person!" : `${total.toLocaleString("de-DE")} Teilnahmen bisher.`}{" "}
-        Dauert ca. 3 Minuten, anonym.
-      </p>
+      {total < DEMO_UNTIL ? (
+        <div className="mt-8 max-w-md">
+          <Progress total={total} until={DEMO_UNTIL} />
+          <p className="mt-1 text-sm text-muted">
+            Die Seite ist neu – sei eine der ersten Personen! Bis dahin zeigen die Ergebnisse eine klar markierte
+            Vorschau mit Beispieldaten. Dauert ca. 3 Minuten, anonym.
+          </p>
+        </div>
+      ) : (
+        <p className="mt-6 text-sm text-muted">
+          {total.toLocaleString("de-DE")} Teilnahmen bisher. Dauert ca. 3 Minuten, anonym.
+        </p>
+      )}
 
       <div className="mt-14 grid gap-4 sm:grid-cols-3">
         {[

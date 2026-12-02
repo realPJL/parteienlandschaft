@@ -19,6 +19,7 @@ import {
 } from "@/lib/insights";
 import { fmt1 } from "@/lib/labels";
 import { getSelfImage } from "@/lib/selfimage";
+import { DEMO_SIZE, DEMO_UNTIL } from "@/lib/demo";
 import { RATE_LIMIT } from "@/lib/limits";
 import { getTotalSubmissions, MIN_N, POINTS_PER_PARTY } from "@/lib/results";
 
@@ -45,6 +46,7 @@ const TOC = [
   ["ergebnis", "Dein persönliches Ergebnis"],
   ["auffaelligkeiten", "Auffälligkeiten"],
   ["eigenbild", "Eigenbild und Fremdbild"],
+  ["beispieldaten", "Beispieldaten in der Startphase"],
   ["manipulation", "Schutz vor Manipulation"],
   ["grenzen", "Grenzen"],
 ] as const;
@@ -289,6 +291,33 @@ export default function Page() {
       <p className="text-sm text-muted">
         Code: <Src path="src/lib/selfimage.ts" />, <Src path="src/lib/stats.ts" />, Tests:{" "}
         <Src path="tests/selfimage.test.ts" />
+      </p>
+
+      <h2 id="beispieldaten">Beispieldaten in der Startphase</h2>
+      <p>
+        Solange es weniger als <b>{DEMO_UNTIL} echte Teilnahmen</b> gibt (gerade: {total.toLocaleString("de-DE")}),
+        zeigen Ergebnisse, Gruppenvergleich und Eigenbild standardmäßig eine Vorschau mit erfundenen Daten – damit die
+        ersten Besucher:innen sehen, wie die Seite später aussieht.
+      </p>
+      <ul>
+        <li>
+          Die Vorschau ist immer markiert: Hinweis oben auf der Seite und „Beispieldaten“ quer über dem Kompass (auch
+          auf Screenshots sichtbar). Mit einem Klick lassen sich stattdessen die echten Daten ansehen.
+        </li>
+        <li>
+          Die {DEMO_SIZE.toLocaleString("de-DE")} erfundenen Abgaben werden beim Serverstart im Arbeitsspeicher
+          erzeugt – nach festen, frei ausgedachten Ausgangspunkten pro Partei plus Zufall. Sie sind <b>keine</b>{" "}
+          Messung und keine Expertenmeinung.
+        </li>
+        <li>
+          Sie werden <b>nie</b> in der echten Datenbank gespeichert und nie mit echten Antworten gemischt. Dein
+          persönliches Ergebnis wird immer nur mit echten Antworten verglichen, Startseite, Vorschaubilder und die
+          Zahlen auf dieser Seite zählen ebenfalls nur echte Teilnahmen.
+        </li>
+        <li>Ab {DEMO_UNTIL} echten Teilnahmen verschwindet die Vorschau automatisch.</li>
+      </ul>
+      <p className="text-sm text-muted">
+        Code: <Src path="src/lib/demo.ts" />
       </p>
 
       <h2 id="manipulation">Schutz vor Manipulation</h2>

@@ -1,3 +1,4 @@
+import type Database from "better-sqlite3";
 import { getDb } from "./db";
 import { ALL_AXES, CORE_AXES } from "@/config/axes";
 import { pTwoSided, SUM_COLS, toSums, welch, type Row, type Sums } from "./stats";
@@ -42,8 +43,7 @@ function pickAxes(axes: AxisDiff[]): AxisDiff[] {
 }
 
 /** Ungecachte Berechnung (für Tests direkt nutzbar) */
-export function computeInsights(): InsightsResponse {
-  const db = getDb();
+export function computeInsights(db: Database.Database = getDb()): InsightsResponse {
 
   const totals = new Map<string, Sums>();
   for (const r of db.prepare(`SELECT r.party_id AS party, ${SUM_COLS} FROM ratings r GROUP BY r.party_id`).all() as Row[]) {
@@ -141,10 +141,14 @@ export function computeInsights(): InsightsResponse {
   return { insights, tests, minN: INSIGHT_MIN_N, minDiff: INSIGHT_MIN_DIFF, alpha: INSIGHT_ALPHA };
 }
 
-let cache: { at: number; value: InsightsResponse } | null = null;
+const cache = new Map<Database.Database, { at: number; value: InsightsResponse }>();
 
-export function getInsights(): InsightsResponse {
+/** Gecacht pro Datenbank (echte Daten bzw. Beispieldaten) */
+export function getInsights(db: Database.Database = getDb()): InsightsResponse {
   const now = Date.now();
-  if (!cache || now - cache.at > CACHE_MS) cache = { at: now, value: computeInsights() };
-  return cache.value;
+  const hit = cache.get(db);
+  if (hit && now - hit.at <= CACHE_MS) return hit.value;
+  const value = computeInsights(db);
+  cache.set(db, { at: now, value });
+  return value;
 }

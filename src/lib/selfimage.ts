@@ -1,3 +1,4 @@
+import type Database from "better-sqlite3";
 import { getDb } from "./db";
 import { ALL_AXES, type AxisKey } from "@/config/axes";
 import { PARTIES } from "@/config/parties";
@@ -21,8 +22,7 @@ function means(s: Sums): Partial<Record<AxisKey, Mean>> {
  * Fremdbild = wie alle anderen Teilnehmenden sie einordnen (inkl. "keine Angabe").
  * Ungecachte Berechnung (für Tests direkt nutzbar).
  */
-export function computeSelfImage(): SelfImageResponse {
-  const db = getDb();
+export function computeSelfImage(db: Database.Database = getDb()): SelfImageResponse {
   const rows = db
     .prepare(
       `SELECT r.party_id AS party, (s.last_vote IS r.party_id) AS own, ${SUM_COLS}
@@ -89,10 +89,14 @@ export function computeSelfImage(): SelfImageResponse {
   return { parties, tests, alpha: INSIGHT_ALPHA, minN: MIN_N, testMinN: INSIGHT_MIN_N, minDiff: INSIGHT_MIN_DIFF };
 }
 
-let cache: { at: number; value: SelfImageResponse } | null = null;
+const cache = new Map<Database.Database, { at: number; value: SelfImageResponse }>();
 
-export function getSelfImage(): SelfImageResponse {
+/** Gecacht pro Datenbank (echte Daten bzw. Beispieldaten) */
+export function getSelfImage(db: Database.Database = getDb()): SelfImageResponse {
   const now = Date.now();
-  if (!cache || now - cache.at > SELF_IMAGE_CACHE_MS) cache = { at: now, value: computeSelfImage() };
-  return cache.value;
+  const hit = cache.get(db);
+  if (hit && now - hit.at <= SELF_IMAGE_CACHE_MS) return hit.value;
+  const value = computeSelfImage(db);
+  cache.set(db, { at: now, value });
+  return value;
 }

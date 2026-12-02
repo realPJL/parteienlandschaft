@@ -10,6 +10,7 @@ import { FILTER_KEYS, MINE_KEY, type Filters, type Mine, type ResultsResponse } 
 import MyResult from "@/components/MyResult";
 import Insights from "@/components/Insights";
 import ExtraAxes from "@/components/ExtraAxes";
+import DemoBanner, { REAL_PARAM } from "@/components/DemoBanner";
 
 
 const fmt = (v: number | null) => (v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(1));
@@ -48,7 +49,9 @@ export default function Results() {
     } catch {}
   }, []);
 
-  const query = new URLSearchParams(filters as Record<string, string>).toString();
+  const real = params.get(REAL_PARAM) === "1";
+  const filterQuery = new URLSearchParams(filters as Record<string, string>).toString();
+  const query = [filterQuery, real ? `${REAL_PARAM}=1` : ""].filter(Boolean).join("&");
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
@@ -69,20 +72,22 @@ export default function Results() {
 
   useEffect(() => {
     if (!mine) return;
-    if (!query && data) {
+    // Persönliches Ergebnis immer gegen die ECHTEN Daten (nie gegen Beispieldaten)
+    if (!filterQuery && data && data.mode && !data.mode.demo) {
       setOverall(data);
       return;
     }
     if (overall) return;
-    fetch("/api/results")
+    fetch(`/api/results?${REAL_PARAM}=1`)
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setOverall)
       .catch(() => {});
-  }, [mine, query, data, overall]);
+  }, [mine, filterQuery, data, overall]);
 
   function setFilters(f: Filters) {
     const q = new URLSearchParams(f as Record<string, string>);
     if (showMine) q.set("mine", "1");
+    if (real) q.set(REAL_PARAM, "1");
     router.replace(`${pathname}${q.size ? `?${q}` : ""}`, { scroll: false });
   }
 
@@ -150,7 +155,8 @@ export default function Results() {
         <p className="mt-1 text-muted">
           {data ? (
             <>
-              {data.total.toLocaleString("de-DE")} {data.total === 1 ? "Teilnahme" : "Teilnahmen"}
+              {data.total.toLocaleString("de-DE")}{" "}
+              {data.mode?.demo ? "erfundene Abgaben" : data.total === 1 ? "Teilnahme" : "Teilnahmen"}
               {data.filtered ? " mit diesen Filtern" : ""}.
             </>
           ) : (
@@ -159,6 +165,8 @@ export default function Results() {
           Punkte = Durchschnitt, gestrichelte Ellipse = Streuung (±1 Standardabweichung).
         </p>
       </div>
+
+      <DemoBanner mode={data?.mode} />
 
       {mine && overall && <MyResult mine={mine} data={overall} />}
 
@@ -174,7 +182,13 @@ export default function Results() {
               <Link href="/umfrage" className="btn-primary mt-4">Selbst mitmachen</Link>
             </div>
           ) : (
-            <Compass markers={highlightMarkers} showPoints={showPoints} showSpread={showSpread} onHover={setHover} />
+            <Compass
+              markers={highlightMarkers}
+              showPoints={showPoints}
+              showSpread={showSpread}
+              onHover={setHover}
+              watermark={data?.mode?.demo ? "Beispieldaten" : undefined}
+            />
           )}
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <Toggle checked={showSpread} onChange={setShowSpread} label="Streuung" />
@@ -241,10 +255,10 @@ export default function Results() {
         }
       />
 
-      <Insights />
+      <Insights real={real} />
 
       <p className="text-center text-sm">
-        <Link href="/vergleich" className="text-accent hover:underline">
+        <Link href={real ? `/vergleich?${REAL_PARAM}=1` : "/vergleich"} className="text-accent hover:underline">
           Zwei Gruppen direkt vergleichen →
         </Link>
       </p>
