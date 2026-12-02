@@ -32,7 +32,8 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
   const closest = c.closestToSelf ? partyById(c.closestToSelf.party) : null;
 
   async function share() {
-    const url = window.location.origin;
+    // Eigene Seite mit Vorschaubild ("78 % Übereinstimmung") für Social Media
+    const url = `${window.location.origin}/teilen/${c!.match}`;
     const text = `Ich stimme bei der Parteienlandschaft zu ${c!.match} % mit der Crowd überein. Wo würdest du die Parteien einordnen?`;
     try {
       if (navigator.share) {
