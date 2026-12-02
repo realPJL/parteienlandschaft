@@ -3,19 +3,29 @@ import Link from "next/link";
 import Prose from "@/components/Prose";
 import { getLegal } from "@/lib/legal";
 import { SITE } from "@/config/site";
+import { UMAMI_URL, UMAMI_WEBSITE_ID } from "@/lib/analytics";
+import StatsOptOut from "@/components/StatsOptOut";
 
 export const metadata: Metadata = { title: "Datenschutz – Parteienlandschaft" };
 export const dynamic = "force-dynamic";
 
 export default function Page() {
   const l = getLegal();
+  const stats = !!(UMAMI_URL && UMAMI_WEBSITE_ID);
   return (
     <Prose>
       <h1>Datenschutzerklärung</h1>
 
       <h2>Kurz gesagt</h2>
       <ul>
-        <li>Keine Accounts, keine Cookies, kein Tracking, keine Werbung, keine externen Dienste.</li>
+        {stats ? (
+          <li>
+            Keine Accounts, keine Cookies, keine Werbung, keine externen Dienste. Nur eine selbst gehostete,
+            cookie-freie Besucherstatistik ohne personenbezogene Daten (siehe <a href="#statistik">unten</a>).
+          </li>
+        ) : (
+          <li>Keine Accounts, keine Cookies, kein Tracking, keine Werbung, keine externen Dienste.</li>
+        )}
         <li>Deine Antworten werden anonym gespeichert und nur als Statistik angezeigt.</li>
         <li>
           Der komplette Quellcode ist <a href={SITE.repo}>öffentlich einsehbar</a> – du kannst nachprüfen, was mit
@@ -90,6 +100,34 @@ export default function Page() {
         gespeichert. Wer den Link hat, kann diese Einordnungen sehen; wie bei jedem Seitenaufruf kann der Link in den
         Server-Logs (siehe oben) auftauchen. Teile ihn also nur, wenn du das möchtest.
       </p>
+
+      {stats && (
+        <>
+          <h2 id="statistik">Besucherstatistik (Umami)</h2>
+          <p>
+            Um zu verstehen, wie die Seite genutzt wird (z.B. wie viele die Umfrage beginnen und abschließen), nutzen
+            wir <a href="https://umami.is">Umami</a>. Umami läuft auf unserem eigenen Server ({UMAMI_URL.replace(/^https?:\/\//, "")}),
+            es werden keine Daten an Dritte übermittelt.
+          </p>
+          <ul>
+            <li>Es werden keine Cookies gesetzt und nichts auf deinem Gerät gespeichert.</li>
+            <li>
+              Erfasst werden: aufgerufene Seite (ohne Parameter), Herkunftsseite, Browser, Betriebssystem, Gerätetyp,
+              Bildschirmgröße, Sprache und Land (aus der IP-Adresse abgeleitet). Die IP-Adresse selbst wird nicht
+              gespeichert; wiederkehrende Besuche werden nur über einen regelmäßig wechselnden, anonymen Hash erkannt.
+            </li>
+            <li>
+              Dazu einzelne Ereignisse ohne Inhalte, z.B. „Umfrage abgeschickt“ (mit der Anzahl eingeordneter
+              Parteien), „Kompass geteilt“. Deine Antworten, deine politische Position und deine Angaben zur Person
+              werden <b>nie</b> an die Statistik übermittelt. Geteilte Kompass-Links werden vor dem Senden unkenntlich
+              gemacht.
+            </li>
+            <li>Eingebettete Kompasse auf anderen Websites werden nicht erfasst.</li>
+            <li>Rechtsgrundlage: berechtigtes Interesse an der Verbesserung der Seite (Art. 6 Abs. 1 lit. f DSGVO).</li>
+          </ul>
+          <StatsOptOut />
+        </>
+      )}
 
       <h2>Eingebetteter Kompass auf anderen Websites</h2>
       <p>

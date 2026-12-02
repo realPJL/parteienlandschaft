@@ -13,6 +13,11 @@ RUN npm ci
 FROM node:24-bookworm-slim AS builder
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+# Web-Statistik (Umami) – optional; leer = kein Tracking. Wird beim Build ins Frontend übernommen.
+ARG UMAMI_URL=""
+ARG UMAMI_WEBSITE_ID=""
+ENV NEXT_PUBLIC_UMAMI_URL=$UMAMI_URL \
+    NEXT_PUBLIC_UMAMI_WEBSITE_ID=$UMAMI_WEBSITE_ID
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN npm run build

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { PARTIES } from "@/config/parties";
 import { filtersToParams, type Filters } from "@/lib/filters";
+import { track } from "@/lib/track";
 
 type Theme = "" | "light" | "dark";
 
@@ -23,6 +24,7 @@ export default function EmbedCode({ filters, hidden }: { filters: Filters; hidde
     try {
       await navigator.clipboard.writeText(code);
       setCopied(true);
+      track("Einbettung: Code kopiert");
       setTimeout(() => setCopied(false), 2000);
     } catch {}
   }

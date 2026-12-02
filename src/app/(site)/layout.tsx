@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Analytics from "@/components/Analytics";
 import { GIT_COMMIT, SITE } from "@/config/site";
 
 /** Normale Seiten mit Kopf- und Fußzeile (die Einbettung unter /embed hat ein eigenes, schlankes Layout) */
@@ -39,6 +40,7 @@ export default function SiteLayout({ children }: Readonly<{ children: React.Reac
           </nav>
         </div>
       </footer>
+      <Analytics />
     </>
   );
 }

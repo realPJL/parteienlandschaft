@@ -9,6 +9,7 @@ import CompassPicker from "@/components/CompassPicker";
 import { AXES, EXTRA_AXES, type ExtraAxis } from "@/config/axes";
 import { PARTIES, partyById, type Party } from "@/config/parties";
 import { MINE_KEY, type Mine } from "@/lib/filters";
+import { track } from "@/lib/track";
 import {
   AGE_GROUPS,
   AREAS,
@@ -151,11 +152,23 @@ export default function Survey() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  // Statistik: Meilensteine nur einmal pro Durchgang zählen (für den Abbruch-Trichter, ohne Inhalte)
+  const milestones = useRef(new Set<string>());
+  const trackOnce = (name: string, data?: Record<string, number>) => {
+    if (milestones.current.has(name)) return;
+    milestones.current.add(name);
+    track(name, data);
+  };
+
   function answerParty(value: Pos | null) {
     if (!party || !order) return;
     setRatings((r) => ({ ...r, [party.id]: value }));
+    if ([1, 5, 10].includes(idx + 1)) trackOnce(`Umfrage: ${idx + 1}. Partei`);
     if (idx + 1 < order.length) go("party", idx + 1);
-    else go("self");
+    else {
+      trackOnce("Umfrage: alle Parteien");
+      go("self");
+    }
   }
 
   function answerExtra(value: ExtraDraft | null) {
@@ -200,6 +213,7 @@ export default function Survey() {
       saveMine(m);
       setMine(m);
       setToken(data.token ?? null);
+      trackOnce("Umfrage: abgeschickt", { parteien: list.length });
       go("choice");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Absenden fehlgeschlagen.");
@@ -227,6 +241,7 @@ export default function Survey() {
         })),
         self: mine.self ? { ...mine.self, ...(selfExtra ?? {}) } : null,
       });
+      trackOnce("Zusatzrunde: abgeschickt");
       router.push("/ergebnisse?mine=1");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Absenden fehlgeschlagen.");
@@ -496,7 +511,7 @@ export default function Survey() {
             </button>
             <button
               onClick={() =>
-                token ? go("xparty") : router.push("/ergebnisse?mine=1")
+                token ? (trackOnce("Zusatzrunde: gestartet"), go("xparty")) : router.push("/ergebnisse?mine=1")
               }
               className="rounded-2xl border-2 border-accent p-5 text-left transition hover:bg-surface"
             >

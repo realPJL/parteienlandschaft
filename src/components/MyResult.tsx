@@ -8,6 +8,7 @@ import { compare, describe, verdict, MIN_COMPARE_N, TENDENCY_THRESHOLD } from "@
 import type { Mine, ResultsResponse } from "@/lib/filters";
 import { shareLink, type ShareResult } from "@/lib/share";
 import { encodeView } from "@/lib/viewcode";
+import { track } from "@/lib/track";
 
 const f1 = (v: number) => v.toLocaleString("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 
@@ -38,7 +39,9 @@ export default function MyResult({ mine, data }: { mine: Mine; data: ResultsResp
     // Eigene Seite mit Vorschaubild ("78 % Übereinstimmung") für Social Media
     const url = `${window.location.origin}/teilen/${c!.match}`;
     const text = `Ich stimme bei der Parteienlandschaft zu ${c!.match} % mit der Crowd überein. Wo würdest du die Parteien einordnen?`;
-    setShared(await shareLink(text, url));
+    const result = await shareLink(text, url);
+    setShared(result);
+    if (result === "shared" || result === "copied") track("Teilen: Ergebnis");
   }
 
   return (
@@ -122,7 +125,9 @@ function ShareView({ mine, primary = false }: { mine: Mine; primary?: boolean })
 
   async function share() {
     const url = `${window.location.origin}/sicht/${encodeView(mine, withSelf)}`;
-    setState(await shareLink("So sehe ich die Parteien – wie siehst du das?", url));
+    const result = await shareLink("So sehe ich die Parteien – wie siehst du das?", url);
+    setState(result);
+    if (result === "shared" || result === "copied") track("Teilen: Kompass", { mitPosition: withSelf });
   }
 
   return (

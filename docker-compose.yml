@@ -2,7 +2,12 @@ name: parteienlandschaft
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      # Umami-Statistik (optional): wird beim Build eingebaut – nach Änderung neu bauen
+      args:
+        UMAMI_URL: ${UMAMI_URL:-}
+        UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
     restart: unless-stopped
     environment:
       IP_SALT: ${IP_SALT:?IP_SALT in .env setzen (siehe .env.example)}
