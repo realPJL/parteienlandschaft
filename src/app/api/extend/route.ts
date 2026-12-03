@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb, IP_HASH_TTL_MS } from "@/lib/db";
 import { extendSchema } from "@/lib/schema";
 import { hashToken } from "@/lib/token";
+import { invalidateCache } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -51,5 +52,7 @@ export async function POST(req: NextRequest) {
     return updated;
   });
 
-  return NextResponse.json({ ok: true, updated: run() });
+  const updated = run();
+  invalidateCache();
+  return NextResponse.json({ ok: true, updated });
 }

@@ -1,9 +1,10 @@
 import type Database from "better-sqlite3";
 import { getDb } from "./db";
+import { cached } from "./cache";
 import { PARTIES } from "@/config/parties";
 import { ENUMS } from "@/config/profile";
 import { EXTRA_AXES } from "@/config/axes";
-import type { AxisStat, ExtraStats, Filters, PartyResult, ResultsResponse } from "./filters";
+import { FILTER_KEYS, type AxisStat, type ExtraStats, type Filters, type PartyResult, type ResultsResponse } from "./filters";
 export * from "./filters";
 
 export const MIN_N = 5;
@@ -163,4 +164,15 @@ export function getResults(f: Filters, invert = false, db: Database.Database = g
 
 export function getTotalSubmissions(db: Database.Database = getDb()): number {
   return (db.prepare("SELECT COUNT(*) AS c FROM valid_submissions").get() as { c: number }).c;
+}
+
+/** Wie getResults, aber kurz zwischengespeichert (siehe cache.ts) – für alle Seiten und APIs */
+export function getResultsCached(f: Filters, invert = false, db: Database.Database = getDb()): ResultsResponse {
+  const key = `results:${invert ? 1 : 0}:${FILTER_KEYS.map((k) => f[k] ?? "").join("|")}`;
+  return cached(db, key, () => getResults(f, invert, db));
+}
+
+/** Wie getTotalSubmissions, aber kurz zwischengespeichert */
+export function getTotalSubmissionsCached(db: Database.Database = getDb()): number {
+  return cached(db, "total", () => getTotalSubmissions(db));
 }

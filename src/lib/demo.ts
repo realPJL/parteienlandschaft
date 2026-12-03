@@ -2,7 +2,7 @@
 // Sie werden bei jedem Serverstart neu im Arbeitsspeicher erzeugt und landen NIE in der echten Datenbank.
 import Database from "better-sqlite3";
 import { createSchema, getDb } from "./db";
-import { getTotalSubmissions } from "./results";
+import { getTotalSubmissionsCached } from "./results";
 import { PARTIES } from "@/config/parties";
 import { ENUMS } from "@/config/profile";
 import type { DataMode } from "./filters";
@@ -117,7 +117,7 @@ export function getDemoDb(): Database.Database {
  * mit wantReal (URL-Parameter echt=1) die echten. Ab DEMO_UNTIL immer die echten.
  */
 export function resolveData(wantReal: boolean): { db: Database.Database; mode: DataMode } {
-  const realTotal = getTotalSubmissions();
+  const realTotal = getTotalSubmissionsCached();
   const demo = realTotal < DEMO_UNTIL && !wantReal;
   return { db: demo ? getDemoDb() : getDb(), mode: { demo, realTotal, until: DEMO_UNTIL } };
 }

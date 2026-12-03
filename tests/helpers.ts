@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/db";
+import { clearCache } from "@/lib/cache";
 
 /** Deterministischer Zufallsgenerator (mulberry32), damit Tests reproduzierbar sind */
 export function rng(seed: number) {
@@ -57,4 +58,5 @@ export function insert(s: Sub): number {
 
 export function clearDb() {
   getDb().exec("DELETE FROM ratings; DELETE FROM submissions;");
+  clearCache();
 }

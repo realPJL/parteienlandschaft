@@ -31,7 +31,7 @@ import {
   SAME_MIN_PARTIES,
 } from "@/lib/plausibility";
 import { RATE_LIMIT } from "@/lib/limits";
-import { getTotalSubmissions, MIN_N, POINTS_PER_PARTY } from "@/lib/results";
+import { getTotalSubmissionsCached, MIN_N, POINTS_PER_PARTY } from "@/lib/results";
 
 export const metadata: Metadata = {
   title: "Methodik – Parteienlandschaft",
@@ -66,7 +66,7 @@ export default function Page() {
   const insights = getInsights();
   const selfImage = getSelfImage();
   const flagStats = getFlagStats();
-  const total = getTotalSubmissions();
+  const total = getTotalSubmissionsCached();
   const pThreshold = INSIGHT_ALPHA / Math.max(1, insights.tests);
   const ttlMin = Math.round(IP_HASH_TTL_MS / 60_000);
 

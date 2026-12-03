@@ -5,7 +5,7 @@ import { DEMO_UNTIL } from "@/lib/demo";
 import { parseEmbedParams } from "@/lib/embed";
 import { filtersQuery } from "@/lib/filters";
 import { filtersLabel } from "@/lib/labels";
-import { getResults, getTotalSubmissions, MIN_N } from "@/lib/results";
+import { getResultsCached, getTotalSubmissionsCached, MIN_N } from "@/lib/results";
 
 export const metadata: Metadata = { title: "Parteienlandschaft – Kompass" };
 export const dynamic = "force-dynamic";
@@ -22,8 +22,8 @@ export default async function EmbedCompass({ searchParams }: Props) {
   for (const [k, v] of Object.entries(sp)) if (typeof v === "string") params.set(k, v);
   const { filters, parties, theme } = parseEmbedParams(params);
 
-  const data = getResults(filters);
-  const realTotal = getTotalSubmissions();
+  const data = getResultsCached(filters);
+  const realTotal = getTotalSubmissionsCached();
   const markers: CompassMarker[] = data.parties
     .filter((r) => r.econ != null && r.social != null && r.n >= MIN_N && (!parties || parties.includes(r.party)))
     .map((r) => {

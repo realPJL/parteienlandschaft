@@ -6,6 +6,7 @@ import { hashToken, newToken } from "@/lib/token";
 import { RATE_LIMIT } from "@/lib/limits";
 import { checkPlausibility, DUPLICATE_WINDOW_MS, fingerprint } from "@/lib/plausibility";
 import { ticketAge } from "@/lib/ticket";
+import { invalidateCache } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -91,5 +92,6 @@ export async function POST(req: NextRequest) {
   });
 
   const id = insert();
+  invalidateCache();
   return NextResponse.json({ ok: true, id, token });
 }

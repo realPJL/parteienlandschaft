@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { MIN_COMPARE_N } from "@/lib/compare";
-import { getResults } from "@/lib/results";
+import { getResultsCached } from "@/lib/results";
 import { decodeView, type Point } from "@/lib/viewcode";
 import SharedView from "./SharedView";
 
@@ -23,7 +23,7 @@ export default async function Page({ params }: Props) {
 
   // Vergleich nur mit ECHTEN Daten (nie Beispieldaten) und erst ab genug Antworten pro Partei
   const crowd: Record<string, Point> = {};
-  for (const r of getResults({}).parties) {
+  for (const r of getResultsCached({}).parties) {
     if (r.econ != null && r.social != null && r.n >= MIN_COMPARE_N) crowd[r.party] = { econ: r.econ, social: r.social };
   }
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getTotalSubmissions } from "@/lib/results";
+import { getTotalSubmissionsCached } from "@/lib/results";
 import { PARTIES } from "@/config/parties";
 import { DEMO_UNTIL } from "@/lib/demo";
 import { Progress } from "@/components/DemoBanner";
@@ -7,7 +7,7 @@ import { Progress } from "@/components/DemoBanner";
 export const dynamic = "force-dynamic";
 
 export default function Home() {
-  const total = getTotalSubmissions();
+  const total = getTotalSubmissionsCached();
   return (
     <div className="py-10 sm:py-16">
       <h1 className="max-w-2xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">

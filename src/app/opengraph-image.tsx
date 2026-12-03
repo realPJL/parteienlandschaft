@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 import { partyById } from "@/config/parties";
-import { getResults } from "@/lib/results";
+import { getResultsCached } from "@/lib/results";
 import { OG_COLORS, OG_SIZE, OgBrand, OgCompass, OgFooter, OgFrame, type OgDot } from "@/lib/og";
 
 export const alt = "Parteienlandschaft – der aktuelle Kompass: Wo die Teilnehmenden die Parteien sehen";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 const MIN_FOR_PREVIEW = 5;
 
 export default function Image() {
-  const data = getResults({});
+  const data = getResultsCached({});
   const dots: OgDot[] = data.parties
     .filter((p) => p.econ != null && p.social != null && p.n >= MIN_FOR_PREVIEW)
     .map((p) => ({ label: partyById(p.party)!.short, color: partyById(p.party)!.color, econ: p.econ!, social: p.social! }));
